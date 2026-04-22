@@ -142,6 +142,15 @@ class TechnologiesPage(tk.Frame):
         elif isinstance(default, float):
             return (self.register(self.validate_float), '%P')
         return None
+
+    def _get_res_profile_defaults(self, index):
+        if index < len(self.res_default_profiles):
+            return self.res_default_profiles[index]
+
+        # Reuse the last profile structure for additional RES types.
+        profile = self.res_default_profiles[-1].copy()
+        profile["RES_Names"] = f"Renewable {index + 1}"
+        return profile
         
     def update_res_configuration(self):
         # Clear all existing entries before updating
@@ -153,9 +162,9 @@ class TechnologiesPage(tk.Frame):
         except ValueError:
             res_sources = 1
 
-        # Ensure the backup variables are updated
-        self.res_params_defaults['RES_Nominal_Capacity'] = self.solar_backup_var.get()
-        self.res_params_defaults_second['RES_Nominal_Capacity'] = self.wind_backup_var.get()
+        # Keep RES nominal capacities synced with values set in the RE calculation page.
+        self.res_default_profiles[0]['RES_Nominal_Capacity'] = self.solar_backup_var.get()
+        self.res_default_profiles[1]['RES_Nominal_Capacity'] = self.wind_backup_var.get()
 
 
         # Initialize the res_entries list
@@ -165,12 +174,13 @@ class TechnologiesPage(tk.Frame):
         row_start = 5
 
         # Loop over each parameter to create labels and entries
-        for param_index, (param, default) in enumerate(self.res_params_defaults.items()):
+        for param_index, param in enumerate(self.res_params_defaults.keys()):
             for i in range(res_sources):
                 row = row_start + param_index
 
-                # Use different values for the second set of entries (wind turbines)
-                value = default if i == 0 else self.res_params_defaults_second.get(param, default)
+                # Use profile defaults per RES type (PV, wind, solar boiler, ...)
+                profile_defaults = self._get_res_profile_defaults(i)
+                value = profile_defaults.get(param, self.res_params_defaults[param])
 
                 # Create a variable to hold the entry's value
                 var = tk.DoubleVar(value=value) if param != 'RES_Names' else tk.StringVar(value=value)
@@ -378,7 +388,7 @@ class TechnologiesPage(tk.Frame):
         # Define the default parameters and their initial values
         self.res_params_defaults = {
             "RES_Names": "Solar PV",
-            "RES_Nominal_Capacity": 1000,
+            "RES_Nominal_Capacity": 500,
             "RES_Inverter_Efficiency": 0.98,
             "RES_Specific_Area": 11.49, # https://ieeexplore.ieee.org/document/9676427
             "RES_Specific_Investment_Cost": 0.95,
@@ -403,6 +413,26 @@ class TechnologiesPage(tk.Frame):
             "RES_existing_area": 0,
             "RES_years": 0
             }
+
+        self.res_params_defaults_third = {
+            "RES_Names": "Solar Boiler",
+            "RES_Nominal_Capacity": 1000,
+            "RES_Inverter_Efficiency": 1.0,
+            "RES_Specific_Area": 8.0,
+            "RES_Specific_Investment_Cost": 0.8,
+            "RES_Specific_OM_Cost": 0.02,
+            "RES_Lifetime": 20,
+            "RES_unit_CO2_emission": 0,
+            "RES_capacity": 0,
+            "RES_existing_area": 0,
+            "RES_years": 0
+            }
+
+        self.res_default_profiles = [
+            self.res_params_defaults,
+            self.res_params_defaults_second,
+            self.res_params_defaults_third,
+        ]
         
         self.res_params_tooltips = {
             "RES_Names":"Renewable technology name",
