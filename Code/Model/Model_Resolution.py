@@ -14,6 +14,9 @@ from matplotlib import pyplot as plt
 import re
 import os
 
+
+
+
 matplotlib.use('Agg')  # Switch to 'Agg' backend to prevent GUI operations
 
 current_directory = os.path.dirname(os.path.abspath(__file__))
@@ -372,7 +375,7 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                             load_solutions=load_solutions, logfile=logfile) # Solving a model instance 
 
         elif Solver == 1:
-           opt = SolverFactory('glpk') # Solver use during the optimization
+           opt = SolverFactory('glpk', executable=r'C:\glpk\winglpk-4.65\glpk-4.65\w64\glpsol.exe') # Solver use during the optimization
            timelimit = 10000
            opt.options['tmlim'] = timelimit
            if MILP_Formulation: 
@@ -432,7 +435,7 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                     opt.set_options('Method=2 BarHomogeneous=0 Crossover=0 BarConvTol=1e-4 OptimalityTol=1e-4 FeasibilityTol=1e-4 IterationLimit=1000')
                 print('Optimizing only for minimum NPC...')
             elif Solver == 1:
-                opt = SolverFactory('glpk')
+                opt = SolverFactory('glpk', executable=r'C:\glpk\winglpk-4.65\glpk-4.65\w64\glpsol.exe')
                 timelimit = 10000
                 opt.options['tmlim'] = timelimit
                 if MILP_Formulation: 
@@ -579,7 +582,7 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                     opt.set_options('Method=2 BarHomogeneous=0 Crossover=0 BarConvTol=1e-4 OptimalityTol=1e-4 FeasibilityTol=1e-4 IterationLimit=1000')
                 print('Optimizing only for minimum Operation Costs...')
             elif Solver == 1:
-                opt = SolverFactory('glpk')
+                opt = SolverFactory('glpk',executable=r'C:\glpk\winglpk-4.65\glpk-4.65\w64\glpsol.exe')
                 timelimit = 10000
                 opt.options['tmlim'] = timelimit
                 if MILP_Formulation: 
