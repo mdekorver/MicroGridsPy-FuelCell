@@ -1,3 +1,4 @@
+import os
 import tkinter as tk
 from tkinter import ttk
 from tkinter import font as tkFont
@@ -87,10 +88,13 @@ class GeneratorPage(tk.Frame):
 
         
     def setup_warning(self):
-        # Load the warning icon image
-        warning_icon = Image.open('Images/attention.png')  # Replace with your image's path
-        warning_icon = warning_icon.resize((24, 24), Image.Resampling.LANCZOS)
-        self.warning_icon_image = ImageTk.PhotoImage(warning_icon)
+        # Load the warning icon image relative to this file
+        warning_icon_path = os.path.join(os.path.dirname(__file__), 'Images', 'attention.png')
+        self.warning_icon_image = None
+        if os.path.exists(warning_icon_path):
+            warning_icon = Image.open(warning_icon_path)
+            warning_icon = warning_icon.resize((24, 24), Image.Resampling.LANCZOS)
+            self.warning_icon_image = ImageTk.PhotoImage(warning_icon)
 
         # Determine the row index for the warning, which should be after all main content
         warning_row_index = self.inner_frame.grid_size()[1]  # Get the total number of rows used in inner_frame
@@ -100,7 +104,10 @@ class GeneratorPage(tk.Frame):
         warning_frame.grid(row=warning_row_index, column=0, columnspan=4, padx=10, pady=10, sticky="ew")
 
         # Create the icon label and place it on the left
-        icon_label = ttk.Label(warning_frame, image=self.warning_icon_image)
+        if self.warning_icon_image:
+            icon_label = ttk.Label(warning_frame, image=self.warning_icon_image)
+        else:
+            icon_label = ttk.Label(warning_frame, text='⚠', font=('Arial', 12, 'bold'))
         icon_label.grid(row=0, column=0, padx=(10, 0), pady=10, sticky="w")
 
         # Create the warning label with text
@@ -150,6 +157,11 @@ class GeneratorPage(tk.Frame):
             return (self.register(self.validate_float), '%P')
         return None
 
+    def get_param_default_for_generator(self, param, index, defaults, defaults_second):
+        if index == 0:
+            return defaults.get(param)
+        return defaults_second.get(param, defaults.get(param))
+
     def update_gen_configuration(self):
         # Step 1: Capture current states of all labels and entries
         current_states = {}
@@ -181,13 +193,14 @@ class GeneratorPage(tk.Frame):
             for i in range(gen_sources):
                 # Calculate the row for the current parameter
                 row = row_start_gen + list(self.gen_params_defaults.keys()).index(param)
-                vcmd = self.get_validation_command(param, default)
+                column_default = self.get_param_default_for_generator(param, i, self.gen_params_defaults, self.gen_params_defaults_second)
+                vcmd = self.get_validation_command(param, column_default)
 
                 # Retrieve the previous state if available, otherwise use initial_states
                 previous_state = current_states.get(param, self.initial_states.get(param, {}))
                 label_state = previous_state.get('label_state', 'normal')
                 entry_state = previous_state.get('entry_state', 'normal')
-                current_value = previous_state.get('value', default)
+                current_value = previous_state.get('value', column_default) if i == 0 else column_default
 
                 # Create the label
                 if i == 0:
@@ -215,13 +228,14 @@ class GeneratorPage(tk.Frame):
             for i in range(gen_sources):
                 # Calculate the row for the current parameter
                 row = row_start_fuel + list(self.fuel_params_defaults.keys()).index(param)
-                vcmd = self.get_validation_command(param, default)
+                column_default = self.get_param_default_for_generator(param, i, self.fuel_params_defaults, self.fuel_params_defaults_second)
+                vcmd = self.get_validation_command(param, column_default)
 
                 # Retrieve the previous state if available, otherwise use initial_states
                 previous_state = current_states.get(param, self.initial_states.get(param, {}))
                 label_state = previous_state.get('label_state', 'normal')
                 entry_state = previous_state.get('entry_state', 'normal')
-                current_value = previous_state.get('value', default)
+                current_value = previous_state.get('value', column_default) if i == 0 else column_default
 
                 # Create the label
                 if i == 0:
@@ -466,11 +480,24 @@ class GeneratorPage(tk.Frame):
         self.nav_frame.grid(row=2, column=0, sticky='ew', columnspan=self.grid_size()[0])
         
         self.gen_params_defaults = {
-            "Generator_Names": "Diesel Genset 1",
+            "Generator_Names": "Diesel Genset 1", 
             "Generator_Efficiency": 0.3,
             "Generator_Specific_Investment_Cost": 0.4,
             "Generator_Specific_OM_Cost": 0.08,
             "Generator_Lifetime": 20,
+            "GEN_unit_CO2_emission": 0.0,
+            "Generator_capacity": 0.0,
+            "GEN_years": 0,
+            "Generator_Nominal_Capacity_milp": 5000,
+            "Generator_Min_output": 0.3,
+            "Generator_pgen": 0.01
+            }
+        self.gen_params_defaults_second = {
+            "Generator_Names": "Gas Engine",
+            "Generator_Efficiency": 0.38,
+            "Generator_Specific_Investment_Cost": 0.35,
+            "Generator_Specific_OM_Cost": 0.06,
+            "Generator_Lifetime": 25,
             "GEN_unit_CO2_emission": 0.0,
             "Generator_capacity": 0.0,
             "GEN_years": 0,
@@ -484,6 +511,13 @@ class GeneratorPage(tk.Frame):
             "Fuel_LHV": 10140.0,
             "FUEL_unit_CO2_emission": 2.68,
             "Fuel_Specific_Start_Cost": 1.17,
+            "Fuel_Specific_Cost_Rate": 0.0
+            }
+        self.fuel_params_defaults_second = {
+            "Fuel_Names": "Gas",
+            "Fuel_LHV": 9000.0,
+            "FUEL_unit_CO2_emission": 2.31,
+            "Fuel_Specific_Start_Cost": 0.90,
             "Fuel_Specific_Cost_Rate": 0.0
             }
         
@@ -527,7 +561,7 @@ class GeneratorPage(tk.Frame):
 
         # RES types entry
         ttk.Label(self.inner_frame, text="Generator Types:").grid(row=3, column=0, pady=(0,15), sticky='w')
-        self.Generator_Types_var = tk.IntVar(value=1)  # Default value set to 1
+        self.Generator_Types_var = tk.IntVar(value=2)  # Default value set to 2
         vcmd = (self.register(self.validate_integer), '%P')  # Validation command
         self.Generator_Types_entry = ttk.Entry(self.inner_frame, textvariable=self.Generator_Types_var, validate='key', validatecommand=vcmd)
         self.Generator_Types_entry.grid(row=3, column=1, pady=(0,15), sticky='w')
@@ -627,9 +661,8 @@ class GeneratorPage(tk.Frame):
             
         # Create the warning label and grid it
         self.setup_warning()
-
+        self.update_gen_configuration()
 
         
         
         
-

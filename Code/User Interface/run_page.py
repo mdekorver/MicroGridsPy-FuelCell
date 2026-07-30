@@ -199,7 +199,7 @@ class RunPage(tk.Frame):
 
         ttk.Label(self.parameters_frame, text="Start Date for Plot:").grid(row=1, column=0, padx=5, pady=5, sticky="w")
         self.start_date_entry = ttk.Entry(self.parameters_frame)
-        self.start_date_entry.insert(0, "01/01/2023 00:00:00")
+        self.start_date_entry.insert(0, "01/01/2026 00:00:00")
         self.start_date_entry.grid(row=1, column=1, padx=5, pady=5, sticky="w")
 
         ttk.Label(self.parameters_frame, text="Number of days to plot:").grid(row=2, column=0, padx=5, pady=5, sticky="w")

@@ -23,6 +23,32 @@ from matplotlib import pyplot
 import re
 import os
 
+# new tryout plot as example
+
+def SimplePlot():
+# Create simple data
+    x = np.linspace(0, 10, 100)
+    y = x**2
+    
+    # Create the plot
+    plt.figure(figsize=(8, 6))
+    plt.plot(x, y, label='y = x²')
+    plt.title('Simple Plot Example')
+    plt.xlabel('X values')
+    plt.ylabel('Y values')
+    plt.legend()
+    plt.grid(True)
+    
+    # Save the plot
+    current_directory = os.path.dirname(os.path.abspath(__file__))
+    results_directory = os.path.join(current_directory, '..', 'Results/Plots')
+    plot_path = os.path.join(results_directory, 'SimplePlot.png')
+    plt.savefig(plot_path, dpi=300, bbox_inches='tight')
+    plt.close()
+    
+    print('Simple plot saved to:', plot_path)
+
+
 #%%
 def DispatchPlot(instance,Time_Series,PlotScenario,PlotDate,PlotTime,PlotResolution,PlotFormat):
     

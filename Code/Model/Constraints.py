@@ -6,9 +6,9 @@ import os
 ##############################################################################################################################################################
 
 #%%
-# --- Greenfield ---
+# --- Greenfield LP ---
 
-class Constraints_Greenfield():
+class Constraints_Greenfield(): #LP
     current_directory = os.path.dirname(os.path.abspath(__file__))
     inputs_directory = os.path.join(current_directory, '..', 'Inputs')
     data_file_path = os.path.join(inputs_directory, 'Parameters.dat')
@@ -48,7 +48,7 @@ class Constraints_Greenfield():
     def CO2_emission(model):
         return model.CO2_emission == (sum(model.Scenario_CO2_emission[s]*model.Scenario_Weight[s] for s in model.scenarios))
     
-    def Scenario_CO2_emission(model,s):
+    def Scenario_CO2_emission(model,s): #not considering CO2 emissions from SOFC
         if model.Grid_Connection == 1:
             if model.Model_Components == 0:
                 return model.Scenario_CO2_emission[s] ==  (model.RES_emission + model.GEN_emission + model.BESS_emission + model.Scenario_FUEL_emission[s] + model.Scenario_GRID_emission[s])
@@ -91,23 +91,29 @@ class Constraints_Greenfield():
         Inv_Bat = ((model.Battery_Nominal_Capacity[1]*model.Battery_Specific_Investment_Cost)
                         + sum((((model.Battery_Nominal_Capacity[ut] - model.Battery_Nominal_Capacity[ut-1])*model.Battery_Specific_Investment_Cost))/((1+model.Discount_Rate)**(yt-1))
                         for (yt,ut) in tup_list)) 
+#        Inv_FC = sum((model.Fuel_Cell_Nominal_Capacity[1,fc]*model.Fuel_Cell_Specific_Investment_Cost[fc])
+#                + sum((((model.Fuel_Cell_Nominal_Capacity[ut,fc] - model.Fuel_Cell_Nominal_Capacity[ut-1,fc])
+#                        * model.Fuel_Cell_Specific_Investment_Cost[fc]))/((1+model.Discount_Rate)**(yt-1))
+#                    for (yt,ut) in tup_list) for fc in model.fuel_cell_types)
+
         Inv_Grid = 0
         for y in model.years:
             if y >= model.Year_Grid_Connection:
                 Inv_Grid += (model.Grid_Connection_Cost * model.Grid_Distance)/((1+model.Discount_Rate)**(y-1)) 
         
         if model.Model_Components == 0:
-            investment_cost = Inv_Ren + Inv_Gen + Inv_Bat
+            investment_cost = Inv_Ren + Inv_Gen + Inv_Bat #+ Inv_FC
             if model.Grid_Connection: investment_cost += Inv_Grid
             return model.Investment_Cost == investment_cost 
         if model.Model_Components == 1:
-            investment_cost = Inv_Ren + Inv_Bat
+            investment_cost = Inv_Ren + Inv_Bat #+ Inv_FC
             if model.Grid_Connection: investment_cost += Inv_Grid
             return model.Investment_Cost == investment_cost      
         if model.Model_Components == 2:
-            investment_cost = Inv_Ren + Inv_Gen
+            investment_cost = Inv_Ren + Inv_Gen #+ Inv_FC
             if model.Grid_Connection: investment_cost += Inv_Grid
-            return model.Investment_Cost == investment_cost     
+            return model.Investment_Cost == investment_cost 
+            
     
     def Investment_Cost_Limit(model):
         return model.Investment_Cost <= model.Investment_Cost_Limit
@@ -120,21 +126,23 @@ class Constraints_Greenfield():
                         1+model.Discount_Rate)**yt)for (yt,ut) in model.years_steps)for g in model.generator_types)
         OyM_Bat = sum((model.Battery_Nominal_Capacity[ut]*model.Battery_Specific_Investment_Cost*model.Battery_Specific_OM_Cost)/((
                         1+model.Discount_Rate)**yt)for (yt,ut) in model.years_steps)
+#        OyM_FC = sum(sum((model.Fuel_Cell_Nominal_Capacity[ut,fc]*model.Fuel_Cell_Specific_Investment_Cost[fc]*model.Fuel_Cell_Specific_OM_Cost[fc])/
+#                    ((1+model.Discount_Rate)**yt) for (yt,ut) in model.years_steps) for fc in model.fuel_cell_types)
         OyM_Grid = 0
         for y in model.years:
             if y >= model.Year_Grid_Connection:
                 OyM_Grid += (model.Grid_Connection_Cost * model.Grid_Distance * model.Grid_Maintenance_Cost)/((1+model.Discount_Rate)**(y)) 
         
         if model.Model_Components == 0:
-            cost = OyM_Ren + OyM_Gen + OyM_Bat
+            cost = OyM_Ren + OyM_Gen + OyM_Bat #+ OyM_FC
             if model.Grid_Connection: cost += OyM_Grid
             return model.Operation_Maintenance_Cost_Act == cost
         if model.Model_Components == 1:
-            cost = OyM_Ren + OyM_Bat
+            cost = OyM_Ren + OyM_Bat #+ OyM_FC
             if model.Grid_Connection: cost += OyM_Grid
             return model.Operation_Maintenance_Cost_Act == cost
         if model.Model_Components == 2:
-            cost = OyM_Ren + OyM_Gen
+            cost = OyM_Ren + OyM_Gen #+ OyM_FC
             if model.Grid_Connection: cost += OyM_Grid
             return model.Operation_Maintenance_Cost_Act == cost 
     
@@ -145,6 +153,8 @@ class Constraints_Greenfield():
                         for (yt,ut) in model.years_steps)for g in model.generator_types)
         OyM_Bat = sum((model.Battery_Nominal_Capacity[ut]*model.Battery_Specific_Investment_Cost*model.Battery_Specific_OM_Cost)
                         for (yt,ut) in model.years_steps)
+#        OyM_FC = sum(sum((model.Fuel_Cell_Nominal_Capacity[ut,fc]*model.Fuel_Cell_Specific_Investment_Cost[fc]*model.Fuel_Cell_Specific_OM_Cost[fc])/
+#                    ((1+model.Discount_Rate)**yt) for (yt,ut) in model.years_steps) for fc in model.fuel_cell_types)
         OyM_Grid = 0
         for y in model.years:
             if y >= model.Year_Grid_Connection:
@@ -152,15 +162,15 @@ class Constraints_Greenfield():
         
         
         if model.Model_Components == 0:
-            cost = OyM_Ren + OyM_Gen + OyM_Bat
+            cost = OyM_Ren + OyM_Gen + OyM_Bat #+ OyM_FC
             if model.Grid_Connection: cost += OyM_Grid
             return model.Operation_Maintenance_Cost_NonAct == cost 
         if model.Model_Components == 1:
-            cost = OyM_Ren + OyM_Bat
+            cost = OyM_Ren + OyM_Bat #+ OyM_FC
             if model.Grid_Connection: cost += OyM_Grid
             return model.Operation_Maintenance_Cost_NonAct == cost 
         if model.Model_Components == 2:
-            cost = OyM_Ren + OyM_Gen
+            cost = OyM_Ren + OyM_Gen #+ OyM_FC
             if model.Grid_Connection: cost += OyM_Grid
             return model.Operation_Maintenance_Cost_NonAct == cost  
     
@@ -305,6 +315,25 @@ class Constraints_Greenfield():
             Battery_Yearly_cost[y-1] = Battery_cost_out[y-1] + Battery_cost_in[y-1]
         return model.Battery_Replacement_Cost_NonAct[s] == sum(Battery_Yearly_cost[y-1] for y in model.years)
     
+#    def FC_Replacement_Cost_Act(model,s):
+#        FC_cost_in = [0 for y in model.years]
+#        FC_cost_out = [0 for y in model.years]
+#        FC_Yearly_cost = [0 for y in model.years]    
+#        for y in range(1,model.Years+1):    
+#            FC_cost_in[y-1] = sum(sum(model.Fuel_Cell_Inflow[s,y,fc,t]*model.Unitary_Fuel_Cell_Replacement_Cost[fc] for t in model.periods) for fc in model.fuel_cell_types)
+#            FC_cost_out[y-1] = sum(sum(model.Fuel_Cell_Outflow[s,y,fc,t]*model.Unitary_Fuel_Cell_Replacement_Cost[fc] for t in model.periods) for fc in model.fuel_cell_types)
+#            FC_Yearly_cost[y-1] = FC_cost_out[y-1] + FC_cost_in[y-1]
+#        return model.FC_Replacement_Cost_Act[s] == sum(FC_Yearly_cost[y-1]/((1+model.Discount_Rate)**y) for y in model.years)
+    
+#    def FC_Replacement_Cost_NonAct(model,s):
+#        FC_cost_in = [0 for y in model.years]
+#        FC_cost_out = [0 for y in model.years]
+#        FC_Yearly_cost = [0 for y in model.years]    
+#        for y in range(1,model.Years+1):    
+#            FC_cost_in[y-1] = sum(sum(model.Fuel_Cell_Inflow[s,y,fc,t]*model.Unitary_Fuel_Cell_Replacement_Cost[fc] for t in model.periods) for fc in model.fuel_cell_types)
+#            FC_cost_out[y-1] = sum(sum(model.Fuel_Cell_Outflow[s,y,fc,t]*model.Unitary_Fuel_Cell_Replacement_Cost[fc] for t in model.periods) for fc in model.fuel_cell_types)
+#            FC_Yearly_cost[y-1] = FC_cost_out[y-1] + FC_cost_in[y-1]
+#        return model.FC_Replacement_Cost_NonAct[s] == sum(FC_Yearly_cost[y-1] for y in model.years)
     
     "Salvage Value"
     def Salvage_Value(model):   
@@ -332,6 +361,10 @@ class Constraints_Greenfield():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)        
             SV_Gen_2 = 0
             SV_Gen_3 = 0
+#            SV_FC_1 = sum(model.Fuel_Cell_Nominal_Capacity[1,fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = 0
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection))
           
         if model.Steps_Number == 2:    
@@ -346,6 +379,11 @@ class Constraints_Greenfield():
             SV_Gen_2 = sum((model.Generator_Nominal_Capacity[2,g]-model.Generator_Nominal_Capacity[1,g])*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt_last_up-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = 0
+#            SV_FC_1 = sum(model.Fuel_Cell_Nominal_Capacity[1,fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = sum((model.Fuel_Cell_Nominal_Capacity[2,fc]-model.Fuel_Cell_Nominal_Capacity[1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
         if model.Steps_Number > 2:
             tup_list_2 = [[] for i in range(len(model.steps)-2)]
@@ -367,12 +405,18 @@ class Constraints_Greenfield():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = sum(sum((model.Generator_Nominal_Capacity[ut,g] - model.Generator_Nominal_Capacity[ut-1,g])*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for g in model.generator_types)
+#            SV_FC_1 = sum(model.Fuel_Cell_Nominal_Capacity[1,fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = sum((model.Fuel_Cell_Nominal_Capacity[ut_last_up,fc] - model.Fuel_Cell_Nominal_Capacity[ut_seclast_up,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = sum(sum((model.Fuel_Cell_Nominal_Capacity[ut,fc] - model.Fuel_Cell_Nominal_Capacity[ut-1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for fc in model.fuel_cell_types)
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
             
         if model.Model_Components == 0 or model.Model_Components == 2:
-            return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid 
+            return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid#+ SV_FC_1 + SV_FC_2 + SV_FC_3  
         if model.Model_Components == 1:
-            return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid 
+            return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid #+ SV_FC_1 + SV_FC_2 + SV_FC_3  
     
     def Energy_balance(model,s,yt,ut,t): # Energy balance
         Foo = []
@@ -383,6 +427,10 @@ class Constraints_Greenfield():
         for g in model.generator_types:
             foo.append((s,yt,g,t))    
         Total_Generator_Energy = sum(model.Generator_Energy_Production[i] for i in foo)
+#        foo_fc=[]
+#        for fc in model.fuel_cell_types:
+#            foo_fc.append((s,yt,fc,t))
+#        Total_Fuel_Cell_Energy = sum(model.Fuel_Cell_Energy_Production[j] for j in foo_fc)
         if model.Grid_Connection == 1:
             En_From_Grid = model.Energy_From_Grid[s,yt,t]*model.Grid_Availability[s,yt,t]
             if model.Grid_Connection_Type == 0:
@@ -395,6 +443,7 @@ class Constraints_Greenfield():
         if model.Model_Components == 0:
            return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                  + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Battery_Outflow[s,yt,t]
@@ -403,6 +452,7 @@ class Constraints_Greenfield():
                                                    - model.Energy_Curtailment[s,yt,t] )     
         if model.Model_Components == 1:
            return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Battery_Outflow[s,yt,t]
@@ -412,6 +462,7 @@ class Constraints_Greenfield():
         if model.Model_Components == 2:
            return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                  + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Lost_Load[s,yt,t]  
@@ -459,17 +510,25 @@ class Constraints_Greenfield():
             for y in years_list:
                     for t in range(1,model.Periods+1):
                         goo.append((s,y,t))
+#        ffc=[]
+#        for s in range(1, model.Scenarios + 1):
+#            for y in years_list:
+#                for fc in range(1, model.Fuel_Cell_Types+1):
+#                    for t in range(1,model.Periods+1):
+#                        ffc.append((s,y,fc,t))
                         
         E_gen = sum(model.Generator_Energy_Production[s,y,g,t]*model.Scenario_Weight[s]
                     for s,y,g,t in Foo)
         E_ren = sum(model.RES_Energy_Production[s,y,r,t]*model.Scenario_Weight[s]
                     for s,y,r,t in foo)
+#        E_fc = sum(model.Fuel_Cell_Energy_Production[s,y,fc,t]*model.Scenario_Weight[s]
+#                    for s,y,fc,t in ffc)
         if model.Grid_Connection == 1:
             E_From_Grid = sum(model.Energy_From_Grid[s,y,t]*model.Grid_Availability[s,y,t]*model.Scenario_Weight[s]
                     for s,y,t in goo)
         else: E_From_Grid = 0
  
-        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen + E_From_Grid)
+        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen + E_From_Grid) #+E_fc)
     
     def Renewables_Min_Step_Units(model,yt,ut,r):
         if ut > 1:
@@ -540,6 +599,29 @@ class Constraints_Greenfield():
         elif ut ==1:
             return model.Generator_Nominal_Capacity[ut,g] == model.Generator_Nominal_Capacity[ut,g]
     
+    "Gas Engine constraints"
+    def Maximum_Gas_Engine_Energy(model,s,yt,ut,g,t):
+        return model.Gas_Engine_Energy_Production[s,yt,g,t] <= model.Gas_Engine_Nominal_Capacity[ut,g]*model.Delta_Time
+    
+    def Gas_Engine_Min_Step_Capacity(model,yt,ut,g):
+        if ut > 1:
+            return model.Gas_Engine_Nominal_Capacity[ut,g] >= model.Gas_Engine_Nominal_Capacity[ut-1,g]
+        elif ut ==1:
+            return model.Gas_Engine_Nominal_Capacity[ut,g] == model.Gas_Engine_Nominal_Capacity[ut,g]
+        
+
+#    "SOFC constraints"
+#    def Maximum_SOFC_Energy(model,s,yt,ut,g,t): 
+#        return model.SOFC_Energy_Production[s,yt,g,t] <= model.SOFC_Nominal_Capacity[ut,g]*model.Delta_Time
+
+#    def SOFC_Min_Step_Capacity(model,yt,ut,g):
+#        if ut > 1:
+#            return model.SOFC_Nominal_Capacity[ut,g] >= model.SOFC_Nominal_Capacity[ut-1,g]
+#        elif ut ==1:
+#            return model.SOFC_Nominal_Capacity[ut,g] == model.SOFC_Nominal_Capacity[ut,g]
+        
+        
+
     "Lost load constraints"
     def Maximum_Lost_Load(model,s,yt): # Maximum admittable lost load
         return model.Lost_Load_Fraction >= (sum(model.Lost_Load[s,yt,t] for t in model.periods)/sum(model.Energy_Demand[s,yt,t] for t in model.periods))
@@ -961,6 +1043,11 @@ class Constraints_Brownfield():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)        
             SV_Gen_2 = 0
             SV_Gen_3 = 0
+#            SV_FC_1 = sum(((model.Fuel_Cell_Nominal_Capacity[1,fc]-model.Fuel_Cell_capacity[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years))) for fc in model.fuel_cell_types) + sum(model.Fuel_Cell_capacity[fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Fuel_Cell_years[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = 0
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
     
         if model.Steps_Number == 2:    
@@ -977,6 +1064,12 @@ class Constraints_Brownfield():
             SV_Gen_2 = sum((model.Generator_Nominal_Capacity[2,g]-model.Generator_Nominal_Capacity[1,g])*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt_last_up-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = 0
+#            SV_FC_1 = sum(((model.Fuel_Cell_Nominal_Capacity[1,fc]-model.Fuel_Cell_capacity[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years))) for fc in model.fuel_cell_types) + sum(model.Fuel_Cell_capacity[fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Fuel_Cell_years[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = sum((model.Fuel_Cell_Nominal_Capacity[2,fc]-model.Fuel_Cell_Nominal_Capacity[1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
             
         if model.Steps_Number > 2:
@@ -1001,12 +1094,19 @@ class Constraints_Brownfield():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = sum(sum((model.Generator_Nominal_Capacity[ut,g] - model.Generator_Nominal_Capacity[ut-1,g])*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for g in model.generator_types)
+#            SV_FC_1 = sum(((model.Fuel_Cell_Nominal_Capacity[1,fc]-model.Fuel_Cell_capacity[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years))) for fc in model.fuel_cell_types) + sum(model.Fuel_Cell_capacity[fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Fuel_Cell_years[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = sum((model.Fuel_Cell_Nominal_Capacity[ut_last_up,fc] - model.Fuel_Cell_Nominal_Capacity[ut_seclast_up,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = sum(sum((model.Fuel_Cell_Nominal_Capacity[ut,fc] - model.Fuel_Cell_Nominal_Capacity[ut-1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for fc in model.fuel_cell_types)
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
        
         if model.Model_Components == 0 or model.Model_Components == 2:
-            return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid
+            return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid #+ SV_FC_1 + SV_FC_2 + SV_FC_3 
         if model.Model_Components == 1:
-            return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid
+            return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid #+ SV_FC_1 + SV_FC_2 + SV_FC_3 
     
     def BESS_Capacity(model,ut): #Minimum battery capacity
         return model.Battery_Nominal_Capacity[1] >= model.Battery_capacity
@@ -1025,7 +1125,11 @@ class Constraints_Brownfield():
         foo=[]
         for g in model.generator_types:
             foo.append((s,yt,g,t))    
-        Total_Generator_Energy = sum(model.Generator_Energy_Production[i] for i in foo)  
+        Total_Generator_Energy = sum(model.Generator_Energy_Production[i] for i in foo)
+#        foo_fc=[]
+#        for fc in model.fuel_cell_types:
+#            foo_fc.append((s,yt,fc,t))
+#        Total_Fuel_Cell_Energy = sum(model.Fuel_Cell_Energy_Production[j] for j in foo_fc)
         if model.Grid_Connection == 1:
             En_From_Grid = model.Energy_From_Grid[s,yt,t]*model.Grid_Availability[s,yt,t]
             if model.Grid_Connection_Type == 0:
@@ -1038,6 +1142,7 @@ class Constraints_Brownfield():
         if model.Model_Components == 0:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    - model.Battery_Inflow[s,yt,t] 
@@ -1046,6 +1151,7 @@ class Constraints_Brownfield():
                                                    - model.Energy_Curtailment[s,yt,t] )     
         if model.Model_Components == 1:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    - model.Battery_Inflow[s,yt,t] 
@@ -1055,6 +1161,7 @@ class Constraints_Brownfield():
         if model.Model_Components == 2:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Lost_Load[s,yt,t]  
@@ -1101,17 +1208,25 @@ class Constraints_Brownfield():
             for y in years_list:
                     for t in range(1,model.Periods+1):
                         goo.append((s,y,t))
+#        ffc=[]
+#        for s in range(1, model.Scenarios + 1):
+#            for y in years_list:
+#                for fc in range(1, model.Fuel_Cell_Types+1):
+#                    for t in range(1,model.Periods+1):
+#                        ffc.append((s,y,fc,t))
                         
         E_gen = sum(model.Generator_Energy_Production[s,y,g,t]*model.Scenario_Weight[s]
                     for s,y,g,t in Foo)
         E_ren = sum(model.RES_Energy_Production[s,y,r,t]*model.Scenario_Weight[s]
                     for s,y,r,t in foo)
+#        E_fc = sum(model.Fuel_Cell_Energy_Production[s,y,fc,t]*model.Scenario_Weight[s]
+#                    for s,y,fc,t in ffc)
         if model.Grid_Connection == 1:
             E_From_Grid = sum(model.Energy_From_Grid[s,y,t]*model.Grid_Availability[s,y,t]*model.Scenario_Weight[s]
                     for s,y,t in goo)
         else: E_From_Grid = 0
  
-        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen + E_From_Grid)   
+        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen + E_From_Grid) #+ E_fc   
     
     def Renewables_Min_Step_Units(model,yt,ut,r):
         if ut > 1:
@@ -1641,6 +1756,10 @@ class Constraints_Greenfield_Milp():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_2 = 0
             SV_Gen_3 = 0
+#            SV_FC_1 = sum((model.Fuel_Cell_Units[1,fc]*model.Fuel_Cell_Nominal_Capacity_milp[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = 0
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
         if model.Steps_Number == 2:    
             yt_last_up = upgrade_years_list[1]       
@@ -1654,6 +1773,11 @@ class Constraints_Greenfield_Milp():
             SV_Gen_2 = sum((model.Generator_Units[2,g]-model.Generator_Units[1,g])*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt_last_up-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = 0
+#            SV_FC_1 = sum((model.Fuel_Cell_Units[1,fc]*model.Fuel_Cell_Nominal_Capacity_milp[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = sum((model.Fuel_Cell_Units[2,fc]-model.Fuel_Cell_Units[1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
             
         if model.Steps_Number > 2:
@@ -1676,12 +1800,18 @@ class Constraints_Greenfield_Milp():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = sum(sum((model.Generator_Units[ut,g] - model.Generator_Units[ut-1,g])*model.Generator_Nominal_Capacity_milp[g]*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for g in model.generator_types)
+#            SV_FC_1 = sum((model.Fuel_Cell_Units[1,fc]*model.Fuel_Cell_Nominal_Capacity_milp[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = sum((model.Fuel_Cell_Units[ut_last_up,fc] - model.Fuel_Cell_Units[ut_seclast_up,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = sum(sum((model.Fuel_Cell_Units[ut,fc] - model.Fuel_Cell_Units[ut-1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for fc in model.fuel_cell_types)
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
             
         if model.Model_Components == 0 or model.Model_Components == 2:
-            return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid 
+            return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid #+ SV_FC_1 + SV_FC_2 + SV_FC_3  
         if model.Model_Components == 1:
-            return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid 
+            return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid #+ SV_FC_1 + SV_FC_2 + SV_FC_3 
     
     def Energy_balance(model,s,yt,ut,t): # Energy balance
         Foo = []
@@ -1692,6 +1822,10 @@ class Constraints_Greenfield_Milp():
         for g in model.generator_types:
             foo.append((s,yt,g,t))    
         Total_Generator_Energy = sum(model.Generator_Energy_Total[i] for i in foo)
+#        foo_fc=[]
+#        for fc in model.fuel_cell_types:
+#            foo_fc.append((s,yt,fc,t))
+#        Total_Fuel_Cell_Energy = sum(model.Fuel_Cell_Energy_Production[j] for j in foo_fc)
         if model.Grid_Connection == 1:
             En_From_Grid = model.Energy_From_Grid[s,yt,t]*model.Grid_Availability[s,yt,t]
             if model.Grid_Connection_Type == 0:
@@ -1704,6 +1838,7 @@ class Constraints_Greenfield_Milp():
         if model.Model_Components == 0:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Battery_Outflow[s,yt,t]
@@ -1712,6 +1847,7 @@ class Constraints_Greenfield_Milp():
                                                    - model.Energy_Curtailment[s,yt,t] )     
         if model.Model_Components == 1:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Battery_Outflow[s,yt,t]
@@ -1721,6 +1857,7 @@ class Constraints_Greenfield_Milp():
         if model.Model_Components == 2:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Lost_Load[s,yt,t]  
@@ -1767,17 +1904,25 @@ class Constraints_Greenfield_Milp():
             for y in years_list:
                     for t in range(1,model.Periods+1):
                         goo.append((s,y,t))
+#        ffc=[]
+#        for s in range(1, model.Scenarios + 1):
+#            for y in years_list:
+#                for fc in range(1, model.Fuel_Cell_Types+1):
+#                    for t in range(1,model.Periods+1):
+#                        ffc.append((s,y,fc,t))
                         
         E_gen = sum(model.Generator_Energy_Total[s,y,g,t]*model.Scenario_Weight[s]
                     for s,y,g,t in Foo)
         E_ren = sum(model.RES_Energy_Production[s,y,r,t]*model.Scenario_Weight[s]
                     for s,y,r,t in foo)
+#        E_fc = sum(model.Fuel_Cell_Energy_Production[s,y,fc,t]*model.Scenario_Weight[s]
+#                    for s,y,fc,t in ffc)
         if model.Grid_Connection == 1:
             E_From_Grid = sum(model.Energy_From_Grid[s,y,t]*model.Grid_Availability[s,y,t]*model.Scenario_Weight[s]
                     for s,y,t in goo)
         else: E_From_Grid = 0
  
-        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen + E_From_Grid)   
+        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen + E_From_Grid) #+ E_fc   
     
     def Renewables_Min_Step_Units(model,yt,ut,r):
         if ut > 1:
@@ -2318,6 +2463,11 @@ class Constraints_Brownfield_Milp():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)        
             SV_Gen_2 = 0
             SV_Gen_3 = 0
+#            SV_FC_1 = sum(((model.Fuel_Cell_Units[1,fc]*model.Fuel_Cell_Nominal_Capacity_milp[fc])-model.Fuel_Cell_capacity[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)+sum(model.Fuel_Cell_capacity[fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Fuel_Cell_years[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)        
+#            SV_FC_2 = 0
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
     
         if model.Steps_Number == 2:    
@@ -2334,6 +2484,12 @@ class Constraints_Brownfield_Milp():
             SV_Gen_2 = sum((model.Generator_Units[2,g]-model.Generator_Units[1,g])*model.Generator_Nominal_Capacity_milp[g]*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt_last_up-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = 0
+#            SV_FC_1 = sum(((model.Fuel_Cell_Units[1,fc]*model.Fuel_Cell_Nominal_Capacity_milp[fc])-model.Fuel_Cell_capacity[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)+sum(model.Fuel_Cell_capacity[fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Fuel_Cell_years[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)        
+#            SV_FC_2 = sum((model.Fuel_Cell_Units[2,fc]-model.Fuel_Cell_Units[1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = 0
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
             
         if model.Steps_Number > 2:
@@ -2358,12 +2514,19 @@ class Constraints_Brownfield_Milp():
                             ((1 + model.Discount_Rate)**(model.Years)) for g in model.generator_types)
             SV_Gen_3 = sum(sum((model.Generator_Units[ut,g] - model.Generator_Units[ut-1,g])*model.Generator_Nominal_Capacity_milp[g]*model.Generator_Specific_Investment_Cost[g] * (model.Generator_Lifetime[g]+(yt-1)-model.Years)/model.Generator_Lifetime[g] / 
                             ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for g in model.generator_types)
+#            SV_FC_1 = sum(((model.Fuel_Cell_Units[1,fc]*model.Fuel_Cell_Nominal_Capacity_milp[fc])-model.Fuel_Cell_capacity[fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)+sum(model.Fuel_Cell_capacity[fc]*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]-model.Fuel_Cell_years[fc]-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_2 = sum((model.Fuel_Cell_Units[ut_last_up,fc] - model.Fuel_Cell_Units[ut_seclast_up,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt_last_up-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1 + model.Discount_Rate)**(model.Years)) for fc in model.fuel_cell_types)
+#            SV_FC_3 = sum(sum((model.Fuel_Cell_Units[ut,fc] - model.Fuel_Cell_Units[ut-1,fc])*model.Fuel_Cell_Specific_Investment_Cost[fc] * (model.Fuel_Cell_Lifetime[fc]+(yt-1)-model.Years)/model.Fuel_Cell_Lifetime[fc] / 
+#                            ((1+model.Discount_Rate)**model.Years) for (yt,ut) in tup_list_2) for fc in model.fuel_cell_types)
             SV_Grid = model.Grid_Distance*model.Grid_Connection_Cost*model.Grid_Connection / ((1 + model.Discount_Rate)**(model.Years - model.Year_Grid_Connection)) 
        
         if model.Model_Components == 0 or model.Model_Components == 2:
-           return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid
+           return model.Salvage_Value ==  SV_Ren_1 + SV_Gen_1 + SV_Ren_2 + SV_Gen_2 + SV_Ren_3 + SV_Gen_3 + SV_Grid + SV_FC_1 + SV_FC_2 + SV_FC_3 
         if model.Model_Components == 1:
-           return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid
+           return model.Salvage_Value ==  SV_Ren_1 + SV_Ren_2 + SV_Ren_3 + SV_Grid #+ SV_FC_1 + SV_FC_2 + SV_FC_3 
     
     #%% Electricity balance constraints
     def BESS_Capacity(model,ut): #Minimum battery capacity 
@@ -2383,7 +2546,11 @@ class Constraints_Brownfield_Milp():
         foo=[]
         for g in model.generator_types:
             foo.append((s,yt,g,t))    
-        Total_Generator_Energy = sum(model.Generator_Energy_Total[i] for i in foo)  
+        Total_Generator_Energy = sum(model.Generator_Energy_Total[i] for i in foo)
+#        foo_fc=[]
+#        for fc in model.fuel_cell_types:
+#            foo_fc.append((s,yt,fc,t))
+#        Total_Fuel_Cell_Energy = sum(model.Fuel_Cell_Energy_Production[j] for j in foo_fc)
         if model.Grid_Connection == 1:
             En_From_Grid = model.Energy_From_Grid[s,yt,t]*model.Grid_Availability[s,yt,t]
             if model.Grid_Connection_Type == 0:
@@ -2396,6 +2563,7 @@ class Constraints_Brownfield_Milp():
         if model.Model_Components == 0:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    - model.Battery_Inflow[s,yt,t] 
@@ -2404,15 +2572,17 @@ class Constraints_Brownfield_Milp():
                                                    - model.Energy_Curtailment[s,yt,t] )     
         if model.Model_Components == 1:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    - model.Battery_Inflow[s,yt,t] 
                                                    + model.Battery_Outflow[s,yt,t] 
                                                    + model.Lost_Load[s,yt,t]  
-                                                   - model.Energy_Curtailment[s,yt,t] )     
+                                                   - model.Energy_Curtailment[s,yt,t] )    
         if model.Model_Components == 2:
             return model.Energy_Demand[s,yt,t] == (Total_Renewable_Energy 
                                                    + Total_Generator_Energy
+#                                                   + Total_Fuel_Cell_Energy
                                                    + En_From_Grid
                                                    - En_To_Grid 
                                                    + model.Lost_Load[s,yt,t]  
@@ -2459,17 +2629,25 @@ class Constraints_Brownfield_Milp():
             for y in years_list:
                     for t in range(1,model.Periods+1):
                         goo.append((s,y,t))
+#        ffc=[]
+#        for s in range(1, model.Scenarios + 1):
+#            for y in years_list:
+#                for fc in range(1, model.Fuel_Cell_Types+1):
+#                    for t in range(1,model.Periods+1):
+#                        ffc.append((s,y,fc,t))
                         
         E_gen = sum(model.Generator_Energy_Total[s,y,g,t]*model.Scenario_Weight[s]
                     for s,y,g,t in Foo)
         E_ren = sum(model.RES_Energy_Production[s,y,r,t]*model.Scenario_Weight[s]
                     for s,y,r,t in foo)
+#        E_fc = sum(model.Fuel_Cell_Energy_Production[s,y,fc,t]*model.Scenario_Weight[s]
+#                    for s,y,fc,t in ffc)
         if model.Grid_Connection == 1:
             E_From_Grid = sum(model.Energy_From_Grid[s,y,t]*model.Grid_Availability[s,y,t]*model.Scenario_Weight[s]
                     for s,y,t in goo)
         else: E_From_Grid = 0
  
-        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen + E_From_Grid)   
+        return  (1 - model.Renewable_Penetration)*E_ren >= model.Renewable_Penetration*(E_gen  + E_From_Grid)#+ E_fc   
     
     def Renewables_Min_Step_Units(model,yt,ut,r):
         if ut > 1:
@@ -2525,7 +2703,7 @@ class Constraints_Brownfield_Milp():
         return   model.Battery_Inflow[s,yt,t] <= (1-model.Single_Flow_BESS[s,yt,t])*model.Battery_Maximum_Charge_Power[ut]*model.Delta_Time
         
     "Diesel generator constraints"
-    if Generator_Partial_Load:
+    if Generator_Partial_Load:   #is True or 1.0
      def Minimum_Generator_Energy_Partial(model,s,yt,ut,g,t): 
         return model.Generator_Energy_Partial[s,yt,g,t] >= (model.Generator_Nominal_Capacity_milp[g]*model.Generator_Min_output[g]*model.Delta_Time)*model.Generator_Partial[s,yt,g,t]
     
@@ -2543,7 +2721,7 @@ class Constraints_Brownfield_Milp():
     
      def Generator_Units_Total(model,s,yt,ut,g,t):
         return model.Generator_Units[ut,g] == model.Generator_Full[s,yt,g,t] + model.Generator_Partial[s,yt,g,t]
-    else:
+    else: #False, 0.0
      def Maximum_Generator_Energy_Total_1(model,s,yt,ut,g,t):
         return model.Generator_Energy_Total[s,yt,g,t] <= model.Generator_Nominal_Capacity_milp[g]*model.Generator_Units[ut,g]*model.Delta_Time
     

@@ -241,6 +241,29 @@ def Model_Creation(model):
                                                       within=Any,
                                                       initialize=Initialize_Generator_Marginal_Cost_milp_1)  # Slope of the cost curve of the part load generator
 
+    # --- Fuel Cell ---
+#    model.Fuel_Cell_Types                    = Param(within=NonNegativeIntegers)                       # Number of fuel cell types
+#    model.fuel_cell_types                    = RangeSet(1, model.Fuel_Cell_Types)
+
+#    model.Fuel_Cell_Names                    = Param(model.fuel_cell_types, within=Any)
+#    model.Fuel_Cell_Efficiency               = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_Specific_Investment_Cost = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_Specific_OM_Cost         = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_Lifetime                 = Param(model.fuel_cell_types, within=NonNegativeIntegers)
+
+#    model.Fuel_Cell_Fuel_Names               = Param(model.fuel_cell_types, within=Any)
+#    model.Fuel_Cell_Fuel_LHV                 = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_FUEL_unit_CO2_emission   = Param(model.fuel_cell_types, within=NonNegativeReals)
+
+#    model.Fuel_Cell_Nominal_Capacity_milp    = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_Min_output               = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_pgen                     = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_capacity                 = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_years                    = Param(model.fuel_cell_types, within=NonNegativeIntegers)
+
+#    model.Fuel_Cell_Fuel_Specific_Start_Cost = Param(model.fuel_cell_types, within=NonNegativeReals)
+#    model.Fuel_Cell_Fuel_Specific_Cost_Rate  = Param(model.fuel_cell_types, within=Reals)
+
 # --- National Grid ---
 
     "Parameters of the National Grid"
@@ -391,7 +414,35 @@ def Model_Creation(model):
                                                   model.periods,
                                                   within=NonNegativeReals)              # Energy produced by the last generator in partial load
 
-
+#    "Variables associated to the fuel cell"
+#    model.Fuel_Cell_Nominal_Capacity = Var(model.steps,
+#                                           model.fuel_cell_types,
+#                                           within=NonNegativeReals)
+#
+#    model.Fuel_Cell_Energy_Production = Var(model.scenarios,
+#                                           model.years,
+#                                           model.fuel_cell_types,
+#                                           model.periods,
+#                                           within=NonNegativeReals)
+#
+#    model.Fuel_Cell_Total_Fuel_Cost_Act = Var(model.scenarios,
+#                                             model.fuel_cell_types,
+#                                             within=NonNegativeReals)
+#    model.Fuel_Cell_Total_Fuel_Cost_NonAct = Var(model.scenarios,
+#                                                model.fuel_cell_types,
+#                                                within=NonNegativeReals)
+#
+#    model.Fuel_Cell_FUEL_emission = Var(model.scenarios,
+#                                       model.years,
+#                                       model.fuel_cell_types,
+#                                       model.periods,
+#                                       within=NonNegativeReals)
+#    model.Fuel_Cell_Scenario_FUEL_emission = Var(model.scenarios,
+#                                                within=NonNegativeReals)
+#    model.Fuel_Cell_Units = Var(model.steps,
+#                               model.fuel_cell_types,
+#                               within=NonNegativeIntegers)
+#    
 
     "Variable associated to the National Grid"  
     model.Total_Revenues_Act                = Var(model.scenarios,
@@ -455,3 +506,5 @@ def Model_Creation(model):
                                                     within=Reals) 
 
 
+
+# %%

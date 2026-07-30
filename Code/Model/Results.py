@@ -762,16 +762,22 @@ def EnergySystemCost(instance, Optimization_Goal):
         base_columns = [Total_Variable_Cost, TVC, Fixed_Costs_NonAct]
 
     res_columns = [RES_Investment_Cost, RES_Fixed_Cost, RES_emission]
-    bess_columns = [BESS_Investment_Cost, BESS_Fixed_Cost, BESS_Replacement_Cost, BESS_emission]
-    gen_columns = [Generator_Investment_Cost, Generator_Fixed_Cost, GEN_emission, Fuel_Cost, CO2_fuel]
+#    bess_columns = [BESS_Investment_Cost, BESS_Fixed_Cost, BESS_Replacement_Cost, BESS_emission]
+#    gen_columns = [Generator_Investment_Cost, Generator_Fixed_Cost, GEN_emission, Fuel_Cost, CO2_fuel]
     extra_columns = [LostLoad_Cost, CO2_out]
 
     # Build the list of columns to concatenate based on model components and grid connection
     columns = base_columns + res_columns + extra_columns
-    if instance.Model_Components.value in [0, 2]:
-        columns += gen_columns
+#    if instance.Model_Components.value in [0, 2]:
+#        columns += gen_columns
+#    if instance.Model_Components.value in [0, 1]:
+#        columns += bess_columns
     if instance.Model_Components.value in [0, 1]:
+        bess_columns = [BESS_Investment_Cost, BESS_Fixed_Cost, BESS_Replacement_Cost, BESS_emission]
         columns += bess_columns
+    if instance.Model_Components.value in [0, 2]:
+        gen_columns = [Generator_Investment_Cost, Generator_Fixed_Cost, GEN_emission, Fuel_Cost, CO2_fuel]
+        columns += gen_columns
     if instance.Grid_Connection.value == 1:
         grid_columns = [Grid_Investment_Cost, Grid_Fixed_Cost, Grid_El_Cost, Grid_El_Rev, CO2_grid]
         columns += grid_columns
@@ -1780,7 +1786,7 @@ def EnergySystemLandUse(instance):
     return SystemLand   
                   
 #%%
-def PrintResults(instance, Results, callback=None):
+#def PrintResults(instance, Results, callback=None):
 
     Y = int(instance.Years.extract_values()[None])
     
@@ -1866,6 +1872,124 @@ def PrintResults(instance, Results, callback=None):
     if instance.Land_Use.value == 1:
         total_land_use = Results['Land Use']['Total'].sum()
         share_land_use = (total_land_use / instance.Renewables_Total_Area.value)*100
+        print(f'Renewables Land Use = {round(share_land_use, 2)} %')
+
+def PrintResults(instance, Results, callback=None):
+
+    Y = int(instance.Years.extract_values()[None])
+
+    if int(instance.WACC_Calculation.extract_values()[None]) == 1:
+        wacc_value = float(instance.Discount_Rate.extract_values()[None])
+        print(f'\n\nWACC = {wacc_value:.4f} [-]')
+
+    costs = Results['Costs']
+
+    def get_total(cost_item_name):
+        try:
+            rows = costs.loc[cost_item_name]
+        except KeyError:
+            return None
+
+        if isinstance(rows, pd.Series):
+            value = rows['Total']
+        else:
+            value = rows.iloc[0]['Total']
+
+        if value == '-':
+            return None
+
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    if instance.Optimization_Goal.value == 0:
+        npc = get_total('Weighted Net present cost')
+        if npc is not None:
+            print(f'\nNPC = {round(npc, 2)} kUSD')
+
+        total_investment_cost = get_total('Total Investment cost')
+        if total_investment_cost is not None:
+            print(f'Total actualized Investment Cost = {round(total_investment_cost, 2)} kUSD')
+
+        fixed_om = get_total('Total fixed O&M cost')
+        variable_om = get_total('Total variable O&M cost')
+        if fixed_om is not None and variable_om is not None:
+            operation_cost = fixed_om + variable_om
+            print(f'Total actualized Operation Cost = {round(operation_cost, 2)} kUSD')
+
+        if instance.Grid_Connection.value == 1:
+            electricity_revenues = get_total('Grid electricity revenue')
+            if electricity_revenues is not None:
+                print(f'Total actualized Electricity Selling Revenues = {round(electricity_revenues, 2)} kUSD')
+
+        salvage_value = get_total('Salvage value')
+        if salvage_value is not None:
+            print(f'Salvage Value = {round(salvage_value, 2)} kUSD')
+
+        lcoe = get_total('Levelized Cost of Energy ')
+        if lcoe is not None:
+            print(f'LCOE = {lcoe} USD/kWh')
+
+    else:
+        tvc = get_total('Total Variable Cost (Not Actualized)')
+        if tvc is not None:
+            print(f'\nTotal Variable Cost (Not Actualized) = {round(tvc, 2)} kUSD')
+
+    print("\n------------------------------------------------------------------------------------")
+
+    renewable_penetration = Results['Renewables Penetration'].sum().sum() / Y
+    print(f'\nAverage renewable penetration per year = {round(renewable_penetration, 2)} %')
+
+    if instance.Model_Components.value == 1 and instance.Grid_Connection == 1:
+        battery_usage = Results['Yearly energy parameters']['Battery usage'].sum().sum() / Y
+        print(f'Average battery usage per year = {round(battery_usage, 2)} %')
+        grid_usage = Results['Yearly energy parameters']['Grid usage'].sum().sum() / Y
+        print(f'Average national grid usage per year = {round(grid_usage, 2)} %')
+        curtailment = Results['Yearly energy parameters']['Curtailment share'].sum().sum() / Y
+        print(f'Average curtailment per year = {round(curtailment, 2)} %')
+
+    if instance.Model_Components.value == 1 and instance.Grid_Connection == 0:
+        battery_usage = Results['Yearly energy parameters']['Battery usage'].sum().sum() / Y
+        print(f'Average battery usage per year = {round(battery_usage, 2)} %')
+        curtailment = Results['Yearly energy parameters']['Curtailment share'].sum().sum() / Y
+        print(f'Average curtailment per year = {round(curtailment, 2)} %')
+
+    if instance.Model_Components.value == 2 and instance.Grid_Connection == 1:
+        generator_share = Results['Yearly energy parameters']['Generators share'].sum().sum() / Y
+        print(f'Average generator share per year = {round(generator_share, 2)} %')
+        grid_usage = Results['Yearly energy parameters']['Grid usage'].sum().sum() / Y
+        print(f'Average national grid usage per year = {round(grid_usage, 2)} %')
+        curtailment = Results['Yearly energy parameters']['Curtailment share'].sum().sum() / Y
+        print(f'Average curtailment per year = {round(curtailment, 2)} %')
+
+    if instance.Model_Components.value == 2 and instance.Grid_Connection == 0:
+        generator_share = Results['Yearly energy parameters']['Generators share'].sum().sum() / Y
+        print(f'Average generator share per year = {round(generator_share, 2)} %')
+        curtailment = Results['Yearly energy parameters']['Curtailment share'].sum().sum() / Y
+        print(f'Average curtailment per year = {round(curtailment, 2)} %')
+
+    if instance.Model_Components.value == 0 and instance.Grid_Connection == 1:
+        generator_share = Results['Yearly energy parameters']['Generators share'].sum().sum() / Y
+        print(f'Average generator share per year = {round(generator_share, 2)} %')
+        battery_usage = Results['Yearly energy parameters']['Battery usage'].sum().sum() / Y
+        print(f'Average battery usage per year = {round(battery_usage, 2)} %')
+        grid_usage = Results['Yearly energy parameters']['Grid usage'].sum().sum() / Y
+        print(f'Average national grid usage per year = {round(grid_usage, 2)} %')
+        curtailment = Results['Yearly energy parameters']['Curtailment share'].sum().sum() / Y
+        print(f'Average curtailment per year = {round(curtailment, 2)} %')
+
+    if instance.Model_Components.value == 0 and instance.Grid_Connection == 0:
+        generator_share = Results['Yearly energy parameters']['Generators share'].sum().sum() / Y
+        print(f'Average generator share per year = {round(generator_share, 2)} %')
+        battery_usage = Results['Yearly energy parameters']['Battery usage'].sum().sum() / Y
+        print(f'Average battery usage per year = {round(battery_usage, 2)} %')
+        curtailment = Results['Yearly energy parameters']['Curtailment share'].sum().sum() / Y
+        print(f'Average curtailment per year = {round(curtailment, 2)} %')
+
+    if instance.Land_Use.value == 1:
+        total_land_use = Results['Land Use']['Total'].sum()
+        share_land_use = (total_land_use / instance.Renewables_Total_Area.value) * 100
         print(f'Renewables Land Use = {round(share_land_use, 2)} %')
 
 

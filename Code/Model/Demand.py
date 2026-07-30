@@ -164,7 +164,9 @@ def demand_generation():
     print('\n\nLoad demand calculation completed (overall time: ',round(elapsed,0),'s,', round(elapsed/60,1),' m)\n')
     return load_tot
 
-if __name__ == "__Demand__":
+#print(__name__)
+if __name__ == "__Demand__": #Demand when in sync with rest of the model, then functions are called, otherwise not, why?
+#if __name__ == "__main__": # Main for standalone (says chat)
     demand_calculation()
     demand_generation()
 

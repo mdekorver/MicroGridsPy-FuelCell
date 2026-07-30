@@ -207,7 +207,7 @@ class RECalculationPage(tk.Frame):
         icon_label.grid(row=0, column=0, padx=(10, 0), pady=10, sticky="w")
 
         # Create the warning label with text
-        self.warning_label = ttk.Label(warning_frame, text="WARNING: If data Imported Exogenously from CSV file, you must provide the RES Time Series Data as CSV file named 'RES_Time_Series.csv' and located in the 'Code/Inputs' folder (refer to the online documentation for more details https://microgridspy-documentation.readthedocs.io/en/latest/). In addition, please consider that the NASA POWER server may not work during the weekend.",  wraplength=700, justify="left")
+        self.warning_label = ttk.Label(warning_frame, text="WARNING: If data Imported Exogenously from CSV file, you must provide the RES Time Series Data as CSV file named 'RES_Time_Series.csv' and located in the 'Code/Inputs' folder (refer to the online documentation for more details https://microgridspy-documentation.readthedocs.io/en/latest/). NASA POWER generation currently creates profiles for Solar PV and Wind only; any additional RES technology must be provided exogenously (or it will be treated with zero profile). In addition, please consider that the NASA POWER server may not work during the weekend.",  wraplength=700, justify="left")
         self.warning_label.grid(row=0, column=1, padx=10, pady=10, sticky="ew")
 
         # Ensure the text spans the rest of the grid
@@ -258,7 +258,7 @@ class RECalculationPage(tk.Frame):
         self.title_label = ttk.Label(self.inner_frame, text="RES Time Series Calculation", font=self.title_font)
         self.title_label.grid(row=2, column=0, columnspan=1, pady=10, sticky='w')
         
-        self.intro_label = ttk.Label(self.inner_frame, text="Estimate electricity output of renewable generation units (solar PV and Wind) using NASA POWER data (it requires internet connection):", font=self.italic_font, wraplength=850, justify="left")
+        self.intro_label = ttk.Label(self.inner_frame, text="Estimate electricity output of renewable generation units (solar PV and Wind) using NASA POWER data (it requires internet connection). Additional RES technologies (for example Solar Boiler) should use exogenous CSV profiles:", font=self.italic_font, wraplength=850, justify="left")
         self.intro_label.grid(row=3, column=0, columnspan=3, pady=10, sticky='w')
         
         # Radio button options for RES supply calculation, with Exogenous RES Import preactivated
@@ -275,13 +275,13 @@ class RECalculationPage(tk.Frame):
 
         text_parameters = ['lat', 'lon','time_zone','turbine_type','turbine_model']
         
-        # Define and grid the parameters as labels and entries
+        # Define and grid the parameters as labels and entries # adapted to JIP
         solar_pv_params = {
-            "nom_power": 1000,
-            "tilt": 10,
+            "nom_power": 600,
+            "tilt": 11,
             "azim": 180,
             "ro_ground": 0.2,
-            "k_T": -0.37,
+            "k_T": -0.29,       # -0.37%/°C old value
             "NMOT": 45,
             "T_NMOT": 20,
             "G_NMOT": 800,
@@ -308,8 +308,8 @@ class RECalculationPage(tk.Frame):
         self.location_intro_label.grid(row=8, column=0, columnspan=3, pady=10, sticky='w')
 
         # Define StringVar for latitude and longitude
-        self.lat_var = tk.StringVar(value="-11 33 56.4")
-        self.lon_var = tk.StringVar(value="30 21 3.4")
+        self.lat_var = tk.StringVar(value="6 41 10.869")
+        self.lon_var = tk.StringVar(value="1 34 26.048")
         # Latitude and Longitude Entry Fields
         self.lat_label = ttk.Label(self.inner_frame, text="lat", state='disabled')
         self.lat_label.grid(row=9, column=0, sticky='w')
@@ -324,7 +324,7 @@ class RECalculationPage(tk.Frame):
         create_tooltip(self.lon_entry, "Enter the location longitude in degrees, minutes, and seconds (DMS)")
 
         # Define time zone
-        self.time_zone_var = tk.StringVar(value="+2")
+        self.time_zone_var = tk.StringVar(value="+0")
         self.time_zone_label = ttk.Label(self.inner_frame, text="time zone", state='disabled')
         self.time_zone_label.grid(row=11, column=0, sticky='w')
         self.time_zone_entry = ttk.Entry(self.inner_frame, textvariable=self.time_zone_var,state='disabled')

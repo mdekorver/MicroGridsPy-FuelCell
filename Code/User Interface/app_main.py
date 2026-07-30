@@ -3,7 +3,7 @@ import os
 import tkinter as tk
 from tkinter import ttk
 from ttkthemes import ThemedTk
-# from initial_page import InitialPage
+from initial_page import InitialPage
 from start_page import StartPage
 from advanced_page import AdvancedPage
 from recalculation_page import RECalculationPage

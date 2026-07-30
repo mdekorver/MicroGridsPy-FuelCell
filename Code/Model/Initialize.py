@@ -29,17 +29,19 @@ from Grid_Availability import grid_availability as grid_avail
 #%% This section extracts the values of Scenarios, Periods, Years from data.dat and creates ranges for them
 
 
-current_directory = os.path.dirname(os.path.abspath(__file__))
-inputs_directory = os.path.join(current_directory, '..', 'Inputs')
-data_file_path = os.path.join(inputs_directory, 'Parameters.dat')
-demand_file_path = os.path.join(inputs_directory, 'Demand.csv')
+current_directory = os.path.dirname(os.path.abspath(__file__)) # directory of the current file
+inputs_directory = os.path.join(current_directory, '..', 'Inputs') #go one up and then into Inputs
+data_file_path = os.path.join(inputs_directory, 'Parameters.dat') #into Inputs, open Parameters.dat
+#demand_file_path = os.path.join(inputs_directory, 'Demand.csv')
+demand_file_path = os.path.join(inputs_directory, 'Measurements JIP transformed.csv')
 res_file_path = os.path.join(inputs_directory, 'RES_Time_Series.csv')
 fuel_file_path = os.path.join(inputs_directory, 'Fuel Specific Cost.csv')
 grid_file_path = os.path.join(inputs_directory, 'Grid Availability.csv')
 results_directory = os.path.join(current_directory, '..', 'Results')
 plot_path = os.path.join(results_directory, '..', 'Plots')
 
-Data_import = open(data_file_path).readlines()
+Data_import = open(data_file_path).readlines() #read the Parameters.dat file and store it as a list of lines
+
 
 Fuel_Specific_Start_Cost = []
 Fuel_Specific_Cost_Rate = []
@@ -148,6 +150,11 @@ else:
         print("Error during import of Demand.csv: unable to automatically detect delimiter and decimal. Please try again using delimiter ';' or ',' and decimal ',' or '.'.")
         raise ValueError("Failed to load demand data with all provided delimiter and decimal combinations.")
 
+    # Scale exogenous CSV demand values immediately after loading.
+#    demand_scale_factor = 10
+#    Demand = Demand * demand_scale_factor
+#    print(f"Demand data loaded from CSV and scaled by factor {demand_scale_factor}.")
+
 # Validate DataFrame dimensions against expected years and periods
 expected_columns = len(year)  # Expected number of data columns, excluding the index
 expected_rows = len(period)
@@ -211,7 +218,7 @@ def Initialize_Demand(model, s, y, t):
 
 #%% This section imports or generates the renewables and temperature time series data 
 
-if RE_Supply_Calculation == 0: 
+if RE_Supply_Calculation == 0: #if ==0, it reads RES_Time_Series.csv, if ==1 it calculates the RES supply endogenously using NASA POWER
     delimiters = [(',', '.'), (';', ','), (';', '.')]
     loaded_successfully = False
     for delimiter, decimal in delimiters:
@@ -236,8 +243,14 @@ if RE_Supply_Calculation == 0:
     plot_path = os.path.join(results_directory, 'Renewables Availability.png')
 else:
     Renewable_Energy = RE_supply()
+    # RE_supply() returns a leading timestep column (1..n_periods) followed by RES profiles.
+    # Drop it so resource index r=1 maps to PV profile, not to the timestep counter.
+    if Renewable_Energy.shape[1] > 0:
+        Renewable_Energy = Renewable_Energy.iloc[:, 1:]
     Renewable_Energy = Renewable_Energy.set_index(pd.Index(range(1, n_periods+1)), inplace=False)
     print("Renewables Time Series data generated endogenously using NASA POWER")
+
+_missing_res_profile_warned = set()
 
 def Initialize_RES_Energy(model, s, r, t):
     """
@@ -253,6 +266,18 @@ def Initialize_RES_Energy(model, s, r, t):
     float: The amount of renewable energy supplied.
     """
     column = (s - 1) * model.RES_Sources + r
+    available_columns = Renewable_Energy.shape[1]
+
+    if column > available_columns:
+        key = (s, r)
+        if key not in _missing_res_profile_warned:
+            print(
+                f"Warning: RES profile for scenario {s}, resource {r} is missing in RES_Time_Series.csv. "
+                "Using 0 production for this resource."
+            )
+            _missing_res_profile_warned.add(key)
+        return 0.0
+
     return float(Renewable_Energy.iloc[t - 1, column - 1]) 
 
 #%% This section defines the number of investment steps as well as assigns each year to its corresponding step

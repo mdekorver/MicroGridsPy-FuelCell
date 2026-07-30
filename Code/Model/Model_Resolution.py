@@ -344,12 +344,12 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                                                sense = minimize)
 
         instance = model.create_instance(datapath) # load parameters
-    
+
         print('\nInstance created')
         
 
         if Solver == 0:
-            opt = SolverFactory('gurobi') # Solver use during the optimization
+            opt = SolverFactory('gurobi') # Solver use during the optimization. Opt is the 'driver' that knows how to call the solver and pass the model instance to it, but is does not contain the models dataset itself.
 
             # Setting options for Gurobi
             if MILP_Formulation:
@@ -372,7 +372,7 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
 
             print('Calling GUROBI solver...')
             results = opt.solve(instance, tee=True, warmstart=warmstart, keepfiles=keepfiles,
-                            load_solutions=load_solutions, logfile=logfile) # Solving a model instance 
+                            load_solutions=load_solutions, logfile=logfile) # Solving a model instance #MK: If load_solutions=False (your function default), variable values are not auto-copied into instance during solve.
 
         elif Solver == 1:
            opt = SolverFactory('glpk', executable=r'C:\glpk\winglpk-4.65\glpk-4.65\w64\glpsol.exe') # Solver use during the optimization

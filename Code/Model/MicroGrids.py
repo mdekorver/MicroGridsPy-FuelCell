@@ -3,7 +3,7 @@ from pyomo.environ import AbstractModel
 from Model_Creation import Model_Creation
 from Model_Resolution import Model_Resolution
 from Results import ResultsSummary, TimeSeries, PrintResults
-from Plots import DispatchPlot, SizePlot , CashFlowPlot
+from Plots import SimplePlot, DispatchPlot, SizePlot , CashFlowPlot
 
 
 start = time.time()         # Start time counter
@@ -56,6 +56,9 @@ DispatchPlot3(instance,TimeSeries,PlotScenario3,PlotDate3,PlotTime3,PlotResoluti
 '''
 CashFlowPlot(instance,Results,PlotResolution,PlotFormat)
 SizePlot(instance,Results,PlotResolution,PlotFormat)
+
+SimplePlot()
+
 
 PrintResults(instance, Results)  
 

@@ -265,7 +265,7 @@ class StartPage(tk.Frame):
 
         # Total Project Duration 
         ttk.Label(self.inner_frame, text="Total Project Duration [Years]:", anchor='w',style='TLabel').grid(row=4, column=0, sticky='w')
-        self.Years_var = tk.IntVar(value=20)
+        self.Years_var = tk.IntVar(value=10)
         vcmd = (self.register(self.validate_integer), '%P')
         self.Years_entry = ttk.Entry(self.inner_frame, textvariable=self.Years_var, validate='key', validatecommand=vcmd)
         self.Years_entry.grid(row=4, column=1, sticky='w')
@@ -273,7 +273,7 @@ class StartPage(tk.Frame):
 
         # Real_Discount_Rate
         ttk.Label(self.inner_frame, text="Discount Rate [-]:", anchor='w').grid(row=5, column=0, sticky='w')
-        self.Real_Discount_Rate_var = tk.DoubleVar(value=0.1)
+        self.Real_Discount_Rate_var = tk.DoubleVar(value=0.15)
         vcmd = (self.register(self.validate_float), '%P')
         self.Real_Discount_Rate_entry = ttk.Entry(self.inner_frame, textvariable=self.Real_Discount_Rate_var,validate='key', validatecommand=vcmd)
         self.Real_Discount_Rate_entry.grid(row=5, column=1,sticky='w')
@@ -281,7 +281,7 @@ class StartPage(tk.Frame):
 
         # Start Date Entry
         ttk.Label(self.inner_frame, text="Start Date of the Project:",anchor='w').grid(row=6, column=0, sticky='w')
-        self.StartDate_var = tk.StringVar(value="01/01/2023 00:00:00")
+        self.StartDate_var = tk.StringVar(value="01/01/2026 00:00:00")
         self.StartDate_entry = ttk.Entry(self.inner_frame, textvariable=self.StartDate_var)
         self.StartDate_entry.grid(row=6, column=1,sticky='w')
         create_tooltip(self.StartDate_entry, "MM/DD/YYYY HH:MM:SS format")

@@ -388,17 +388,18 @@ class TechnologiesPage(tk.Frame):
         # Define the default parameters and their initial values
         self.res_params_defaults = {
             "RES_Names": "Solar PV",
-            "RES_Nominal_Capacity": 500,
-            "RES_Inverter_Efficiency": 0.98,
-            "RES_Specific_Area": 11.49, # https://ieeexplore.ieee.org/document/9676427
-            "RES_Specific_Investment_Cost": 0.95,
-            "RES_Specific_OM_Cost": 0.018,
+            "RES_Nominal_Capacity": 600,
+            "RES_Inverter_Efficiency": 0.97,
+            "RES_Specific_Area": 4.3, # https://ieeexplore.ieee.org/document/9676427
+            "RES_Specific_Investment_Cost": 0.65, #check whether inverter cost is included     #0.95,
+            "RES_Specific_OM_Cost": 0.026,                    #0.018,
             "RES_Lifetime": 25,
             "RES_unit_CO2_emission": 0,
             "RES_capacity": 0,
             "RES_existing_area": 0,
             "RES_years": 0
         }
+        
         # Additional default values for the second set of entries
         self.res_params_defaults_second = {
             "RES_Names": "Wind Turbine",
@@ -476,7 +477,7 @@ class TechnologiesPage(tk.Frame):
 
         # RES types entry
         ttk.Label(self.inner_frame, text="RES_Sources").grid(row=3, column=0, pady=(0,15), sticky='w')
-        self.RES_Sources_var = tk.IntVar(value=2)  
+        self.RES_Sources_var = tk.IntVar(value=1)  
         vcmd = (self.register(self.validate_integer), '%P')  # Validation command
         self.RES_Sources_entry = ttk.Entry(self.inner_frame, textvariable=self.RES_Sources_var, validate='key', validatecommand=vcmd)
         self.RES_Sources_entry.grid(row=3, column=1, pady=(0,15), sticky='w')
