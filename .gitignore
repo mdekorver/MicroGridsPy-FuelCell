@@ -154,3 +154,10 @@ dmypy.json
 cython_debug/
 
 # End of https://www.toptal.com/developers/gitignore/api/python,jupyternotebooks
+
+# Model run results (the folders are kept, the model writes into them)
+Code/Results/*
+!Code/Results/_README.txt
+!Code/Results/Plots/
+Code/Results/Plots/*
+!Code/Results/Plots/.gitkeep
