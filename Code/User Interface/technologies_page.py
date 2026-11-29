@@ -147,8 +147,8 @@ class TechnologiesPage(tk.Frame):
         if index < len(self.res_default_profiles):
             return self.res_default_profiles[index]
 
-        # Reuse the last profile structure for additional RES types.
-        profile = self.res_default_profiles[-1].copy()
+        # Additional RES types (3rd, 4th, ...) start from the Solar PV defaults, with their own name.
+        profile = self.res_default_profiles[0].copy()
         profile["RES_Names"] = f"Renewable {index + 1}"
         return profile
         
@@ -178,7 +178,7 @@ class TechnologiesPage(tk.Frame):
             for i in range(res_sources):
                 row = row_start + param_index
 
-                # Use profile defaults per RES type (PV, wind, solar boiler, ...)
+                # Use profile defaults per RES type (PV, wind, further types start from PV)
                 profile_defaults = self._get_res_profile_defaults(i)
                 value = profile_defaults.get(param, self.res_params_defaults[param])
 
@@ -391,8 +391,8 @@ class TechnologiesPage(tk.Frame):
             "RES_Nominal_Capacity": 600,
             "RES_Inverter_Efficiency": 0.97,
             "RES_Specific_Area": 4.3, # https://ieeexplore.ieee.org/document/9676427
-            "RES_Specific_Investment_Cost": 0.65, #check whether inverter cost is included     #0.95,
-            "RES_Specific_OM_Cost": 0.026,                    #0.018,
+            "RES_Specific_Investment_Cost": 0.6757, #check whether inverter cost is included     #0.95,
+            "RES_Specific_OM_Cost": 0.0261,                   #0.018,
             "RES_Lifetime": 25,
             "RES_unit_CO2_emission": 0,
             "RES_capacity": 0,
@@ -415,24 +415,9 @@ class TechnologiesPage(tk.Frame):
             "RES_years": 0
             }
 
-        self.res_params_defaults_third = {
-            "RES_Names": "Solar Boiler",
-            "RES_Nominal_Capacity": 1000,
-            "RES_Inverter_Efficiency": 1.0,
-            "RES_Specific_Area": 8.0,
-            "RES_Specific_Investment_Cost": 0.8,
-            "RES_Specific_OM_Cost": 0.02,
-            "RES_Lifetime": 20,
-            "RES_unit_CO2_emission": 0,
-            "RES_capacity": 0,
-            "RES_existing_area": 0,
-            "RES_years": 0
-            }
-
         self.res_default_profiles = [
             self.res_params_defaults,
             self.res_params_defaults_second,
-            self.res_params_defaults_third,
         ]
         
         self.res_params_tooltips = {

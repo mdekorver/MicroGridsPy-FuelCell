@@ -118,7 +118,7 @@ class RunPage(tk.Frame):
         from Plots import DispatchPlot, SizePlot, CashFlowPlot
         try:
             plot_scenario = 1
-            plot_date = self.start_date_entry.get() or '01/01/2023 00:00:00'
+            plot_date = self.start_date_entry.get().strip() or str(self.instance.StartDate())
             plot_time = int(self.plot_time_entry.get()) if self.plot_time_entry.get() else 3
             plot_format = 'png'
             plot_resolution = 400
@@ -178,6 +178,7 @@ class RunPage(tk.Frame):
             model = AbstractModel()
             Model_Creation(model)
             self.instance = Model_Resolution(model)
+            self.after(0, self.set_plot_start_date, str(self.instance.StartDate()))
             self.Time_Series = TimeSeries(self.instance)
             optimization_goal = self.instance.Optimization_Goal.extract_values()[None]
             self.Results = ResultsSummary(self.instance, optimization_goal, self.Time_Series)
@@ -193,13 +194,17 @@ class RunPage(tk.Frame):
         thread = threading.Thread(target=self.run_model_thread)
         thread.start()
 
+    def set_plot_start_date(self, start_date):
+        """Set the dispatch plot default to the solved model's start date."""
+        self.start_date_entry.delete(0, tk.END)
+        self.start_date_entry.insert(0, start_date)
+
     def setup_parameters_frame(self):
         self.title_label = ttk.Label(self.parameters_frame, text="Plot the Results:", font=("Helvetica", 16))
         self.title_label.grid(row=0, column=0, padx=5, pady=5, sticky="w")
 
         ttk.Label(self.parameters_frame, text="Start Date for Plot:").grid(row=1, column=0, padx=5, pady=5, sticky="w")
         self.start_date_entry = ttk.Entry(self.parameters_frame)
-        self.start_date_entry.insert(0, "01/01/2026 00:00:00")
         self.start_date_entry.grid(row=1, column=1, padx=5, pady=5, sticky="w")
 
         ttk.Label(self.parameters_frame, text="Number of days to plot:").grid(row=2, column=0, padx=5, pady=5, sticky="w")

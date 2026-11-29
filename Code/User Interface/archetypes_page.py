@@ -223,7 +223,7 @@ class ArchetypesPage(tk.Frame):
         self.intro_label.grid(row=2, column=0, columnspan=2, pady=10, sticky='w')
         
         # Radio button options for demand profile
-        self.demand_option_var = tk.IntVar(value=1)
+        self.demand_option_var = tk.IntVar(value=0)
         ttk.Label(self.inner_frame, text="Demand Profile Option:", anchor='w').grid(row=3, column=0, sticky='w')
 
         self.demand_profile_radio = ttk.Radiobutton(self.inner_frame, text="Simulate using archetypes", variable=self.demand_option_var, value=1, command=self.toggle_demand_calc_parameters)

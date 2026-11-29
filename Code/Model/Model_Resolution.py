@@ -53,7 +53,15 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
             Solver = int((re.findall('\d+',Data_import[i])[0]))
         if "param: Grid_Connection " in Data_import[i]:      
             Grid_Connection = int((re.findall('\d+',Data_import[i])[0]))
-        if "param: Grid_Connection_Type " in Data_import[i]:      
+        if "param: Fuel_Cell_Connection" in Data_import[i]:
+            Fuel_Cell_Connection = int((re.findall('\d+',Data_import[i])[0]))
+        if "param: Fuel_Cell_Unit_Commitment" in Data_import[i]:
+            Fuel_Cell_Unit_Commitment = int((re.findall('\d+',Data_import[i])[0]))
+        if "param: Fuel_Cell_Ramp_Constraint" in Data_import[i]:
+            Fuel_Cell_Ramp_Constraint = int((re.findall('\d+',Data_import[i])[0]))
+        if "param: Islanding_Backup_Constraint" in Data_import[i]:
+            Islanding_Backup_Constraint = int((re.findall('\d+',Data_import[i])[0]))
+        if "param: Grid_Connection_Type " in Data_import[i]:
             Grid_Connection_Type = int((re.findall('\d+',Data_import[i])[0]))
         if "param: Pareto_points" in Data_import[i]:      
             n = int((re.findall('\d+',Data_import[i])[0]))
@@ -105,17 +113,24 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
         model.FuelCostTotalNonAct          = Constraint(model.scenarios, 
                                                         model.generator_types,
                                                         rule=C.Total_Fuel_Cost_NonAct)
+    if Fuel_Cell_Connection == 1:
+        model.FuelCellFuelCostTotalAct         = Constraint(model.scenarios,
+                                                            model.fuel_cell_types,
+                                                            rule=C.Total_Fuel_Cell_Fuel_Cost_Act)
+        model.FuelCellFuelCostTotalNonAct      = Constraint(model.scenarios,
+                                                            model.fuel_cell_types,
+                                                            rule=C.Total_Fuel_Cell_Fuel_Cost_NonAct)
     # Grid Connection
     if Grid_Connection == 1:
         model.TotalElectricityCostAct      = Constraint(model.scenarios,
                                                         rule=C.Total_Electricity_Cost_Act)   
-        model.TotalRevenuesAct             = Constraint(model.scenarios,
-                                                        rule=C.Total_Revenues_Act)
+        model.TotalElectricityCostNonAct   = Constraint(model.scenarios,
+                                                        rule=C.Total_Electricity_Cost_NonAct)
         if Grid_Connection_Type == 0:
+            model.TotalRevenuesAct             = Constraint(model.scenarios,
+                                                            rule=C.Total_Revenues_Act)
             model.TotalRevenuesNonAct          = Constraint(model.scenarios,
                                                             rule=C.Total_Revenues_NonAct) 
-            model.TotalElectricityCostNonAct   = Constraint(model.scenarios,
-                                                            rule=C.Total_Electricity_Cost_NonAct) 
     # Battery Replacement
     if Model_Components == 0 or Model_Components == 1:
         
@@ -123,6 +138,10 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                                                         rule=C.Battery_Replacement_Cost_Act)
         model.BatteryReplacementCostNonAct = Constraint(model.scenarios,
                                                         rule=C.Battery_Replacement_Cost_NonAct)
+    # Fuel Cell Stack Replacement
+    if Fuel_Cell_Connection == 1:
+        model.FCReplacementCostAct         = Constraint(rule=C.FC_Replacement_Cost_Act)
+        model.FCReplacementCostNonAct      = Constraint(rule=C.FC_Replacement_Cost_NonAct)
     # Land Use for Renewables
     if Land_Use == 1:
         model.RenewablesMaxLandUse         = Constraint(model.steps,
@@ -150,6 +169,10 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
             model.GENcapacity     = Constraint(model.steps,                                                
                                                model.generator_types,
                                                rule=C.GEN_Capacity)
+        if Fuel_Cell_Connection == 1:
+            model.FCcapacity          = Constraint(model.steps,
+                                                   model.fuel_cell_types,
+                                                   rule=C.FC_Capacity)
 
 
 #%% Electricity generation system constraints 
@@ -157,6 +180,10 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                                      model.years_steps, 
                                      model.periods, 
                                      rule=C.Energy_balance)
+    model.MaximumEnergyCurtailment = Constraint(model.scenarios,
+                                                model.years_steps,
+                                                model.periods,
+                                                rule=C.Maximum_Energy_Curtailment)
 
     "Renewable Energy Sources constraints"
     model.RenewableEnergy = Constraint(model.scenarios,
@@ -284,21 +311,94 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                                                        rule=C.Maximum_Generator_Energy_2)
            model.GeneratorMinStepCapacity = Constraint(model.years_steps, 
                                                        model.generator_types, 
-                                                       rule=C.Generator_Min_Step_Capacity)         
+                                                       rule=C.Generator_Min_Step_Capacity)       
+
+    if Fuel_Cell_Connection == 1:
+        "Fuel cell constraints"
+        model.MaximumFuelCellEnergy = Constraint(model.scenarios,
+                                                 model.years_steps,
+                                                 model.fuel_cell_types,
+                                                 model.periods,
+                                                 rule=C.Maximum_Fuel_Cell_Energy)
+        model.FuelCellMinStepCapacity = Constraint(model.years_steps,
+                                                   model.fuel_cell_types,
+                                                   rule=C.Fuel_Cell_Min_Step_Capacity)
+        if Fuel_Cell_Ramp_Constraint == 1:
+            model.FuelCellRampUp   = Constraint(model.scenarios,
+                                                model.years_steps,
+                                                model.fuel_cell_types,
+                                                model.periods,
+                                                rule=C.Fuel_Cell_Ramp_Up)
+            model.FuelCellRampDown = Constraint(model.scenarios,
+                                                model.years_steps,
+                                                model.fuel_cell_types,
+                                                model.periods,
+                                                rule=C.Fuel_Cell_Ramp_Down)
+        if MILP_Formulation == 1:
+            # Discrete fuel cell: the installed capacity is a whole number of modules of Fuel_Cell_Nominal_Capacity_milp.
+            if Fuel_Cell_Unit_Commitment == 0:
+                # Without unit commitment the modules cannot switch off: all installed modules run between
+                # Fuel_Cell_Min_output and 100% of their capacity in every hour (must-run).
+                model.MinimumFuelCellEnergy = Constraint(model.scenarios,
+                                                         model.years_steps,
+                                                         model.fuel_cell_types,
+                                                         model.periods,
+                                                         rule=C.Minimum_Fuel_Cell_Energy)
+            if Fuel_Cell_Unit_Commitment == 1:
+                # With unit commitment each module can be on or off: the online modules are an integer, each online
+                # module runs between Fuel_Cell_Min_output and 100%, and every start is counted for its costs.
+                model.FuelCellOnlineUnitsLimit = Constraint(model.scenarios,
+                                                            model.years_steps,
+                                                            model.fuel_cell_types,
+                                                            model.periods,
+                                                            rule=C.Fuel_Cell_Online_Units_Limit)
+                model.MaximumFuelCellOnlineEnergy = Constraint(model.scenarios,
+                                                               model.years_steps,
+                                                               model.fuel_cell_types,
+                                                               model.periods,
+                                                               rule=C.Maximum_Fuel_Cell_Online_Energy)
+                model.MinimumFuelCellOnlineEnergy = Constraint(model.scenarios,
+                                                               model.years_steps,
+                                                               model.fuel_cell_types,
+                                                               model.periods,
+                                                               rule=C.Minimum_Fuel_Cell_Online_Energy)
+                model.FuelCellStartupDefinition = Constraint(model.scenarios,
+                                                             model.years_steps,
+                                                             model.fuel_cell_types,
+                                                             model.periods,
+                                                             rule=C.Fuel_Cell_Startup_Definition)
+                # Minimum up-time: switched off, as it needs much memory and had no effect in the thesis case (the SOFC
+                # almost never shuts down). Uncomment this block to switch it on.
+                # model.FuelCellMinUpTime = Constraint(model.scenarios,
+                #                                      model.years_steps,
+                #                                      model.fuel_cell_types,
+                #                                      model.periods,
+                #                                      rule=C.Fuel_Cell_Min_Up_Time)
+                # Minimum down-time: switched off for the same reason. To switch it on, uncomment both blocks below
+                # together with Fuel_Cell_Shutdown_Units in Model_Creation.py.
+                # model.FuelCellShutdownDefinition = Constraint(model.scenarios,
+                #                                               model.years_steps,
+                #                                               model.fuel_cell_types,
+                #                                               model.periods,
+                #                                               rule=C.Fuel_Cell_Shutdown_Definition)
+                # model.FuelCellMinDownTime = Constraint(model.scenarios,
+                #                                        model.years_steps,
+                #                                        model.fuel_cell_types,
+                #                                        model.periods,
+                #                                        rule=C.Fuel_Cell_Min_Down_Time)
+
     "Grid constraints" 
     if Grid_Connection == 1:
         model.MaximumPowerFromGrid     = Constraint(model.scenarios,
                                                 model.years,
                                                 model.periods,
                                                 rule=C.Maximum_Power_From_Grid)
-        if Grid_Connection_Type == 0:
-            model.MaximumPowerToGrid       = Constraint(model.scenarios,
+        model.MaximumPowerToGrid       = Constraint(model.scenarios,
                                                 model.years,
                                                 model.periods,
-                                                rule=C.Maximum_Power_To_Grid) 
-        if MILP_Formulation:
-            if Grid_Connection_Type == 0:
-                model.SingleFlowEnergyToGrid      = Constraint(model.scenarios,
+                                                rule=C.Maximum_Power_To_Grid)
+        if MILP_Formulation and Grid_Connection_Type == 0:
+            model.SingleFlowEnergyToGrid      = Constraint(model.scenarios,
                                                      model.years_steps,
                                                      model.periods,
                                                      rule=C.Single_Flow_Energy_To_Grid)
@@ -306,6 +406,12 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                                                      model.years_steps,
                                                      model.periods,
                                                      rule=C.Single_Flow_Energy_From_Grid)
+    "Islanding back-up"
+    if Islanding_Backup_Constraint == 1:                                          # with a grid only in outage hours, off-grid in every hour (see Islanding_Generator_Backup)
+        model.IslandingGeneratorBackup = Constraint(model.scenarios,
+                                                    model.years_steps,
+                                                    model.periods,
+                                                    rule=C.Islanding_Generator_Backup)
 
     "Lost load constraints"
     model.MaximumLostLoad = Constraint(model.scenarios, model.years, 
@@ -349,7 +455,7 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
         
 
         if Solver == 0:
-            opt = SolverFactory('gurobi') # Solver use during the optimization. Opt is the 'driver' that knows how to call the solver and pass the model instance to it, but is does not contain the models dataset itself.
+            opt = SolverFactory('gurobi') # Solver use during the optimization
 
             # Setting options for Gurobi
             if MILP_Formulation:
@@ -360,6 +466,7 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                 opt.options['BarConvTol'] = 1e-3
                 opt.options['OptimalityTol'] = 1e-3
                 opt.options['FeasibilityTol'] = 1e-4
+                opt.options['MIPGap'] = 0.003        # Changed from default to 0.3%: about a third of the 1% gap used for GLPK
             else:
                 opt.options['Method'] = 2
                 opt.options['BarHomogeneous'] = 0
@@ -368,11 +475,12 @@ def Model_Resolution(model, datapath=data_file_path, options_string="mipgap=0.05
                 opt.options['OptimalityTol'] = 1e-4
                 opt.options['FeasibilityTol'] = 1e-4
         
-            opt.options['IterationLimit'] = 10000
+            opt.options['IterationLimit'] = 2000000  # Changed from 10000: large models need more iterations
+            opt.options['TimeLimit'] = 3600          # Added: stop after 1 h and return the best solution found so far
 
             print('Calling GUROBI solver...')
             results = opt.solve(instance, tee=True, warmstart=warmstart, keepfiles=keepfiles,
-                            load_solutions=load_solutions, logfile=logfile) # Solving a model instance #MK: If load_solutions=False (your function default), variable values are not auto-copied into instance during solve.
+                            load_solutions=load_solutions, logfile=logfile) # Solving a model instance
 
         elif Solver == 1:
            opt = SolverFactory('glpk', executable=r'C:\glpk\winglpk-4.65\glpk-4.65\w64\glpsol.exe') # Solver use during the optimization

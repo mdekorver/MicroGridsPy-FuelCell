@@ -12,9 +12,9 @@ param: temp_res_2 := 'hourly';
 param: output_format := 'JSON';
 param: user := 'anonymous';
 
-param: lat := '-11 33 56.4';
-param: lon := '30 21 3.4';
-param: time_zone := +2;
+param: lat := '6 41 10.869';    # 6.6864 deg N
+param: lon := '-1 34 26.048';   # 1.5739 deg W
+param: time_zone := +0;          # Ghana: GMT, no daylight saving time
 
 param: nom_power := 300;
 param: tilt := 10;
@@ -52,11 +52,11 @@ param: Scenarios := 1;
 param: Scenario_Weight :=
 1      1;
 
-param: Real_Discount_Rate := 0.2;
+param: Real_Discount_Rate := 0.1;
 param: Investment_Cost_Limit := 500000;
 
 param: Renewable_Penetration := 0;
-param: Renewables_Total_Area := 0;
+param: Renewables_Total_Area := 1896.0;
 param: Battery_Independence := 0;
 
 
@@ -66,7 +66,7 @@ param: Lost_Load_Specific_Cost := 0.0;
 param: Solver := 0;
 
 param: Optimization_Goal := 1;
-param: MILP_Formulation := 0;
+param: MILP_Formulation := 1;
 param: Generator_Partial_Load := 0;
 param: Multiobjective_Optimization := 0;
 param: Greenfield_Investment := 1;
@@ -74,11 +74,12 @@ param: Plot_Max_Cost := 0;
 param: RE_Supply_Calculation := 0;
 param: Demand_Profile_Generation := 0;
 param: Grid_Connection := 0;
+param: Fuel_Cell_Connection := 1;
 param: Grid_Availability_Simulation := 0;
 param: Grid_Connection_Type := 0;
 param: WACC_Calculation := 0;
 param: Model_Components := 0;
-param: Land_Use :=0;
+param: Land_Use :=1;
 
 
 
@@ -101,9 +102,9 @@ param: RES_Inverter_Efficiency :=
 param: RES_Specific_Area :=
 1      0.0; 
 param: RES_Specific_Investment_Cost :=
-1      1.165;
+1      0.6757;
 param: RES_Specific_OM_Cost :=
-1      0.018;                                                                                                            
+1      0.0261;                                                                                                            
 param: RES_Lifetime :=
 1      20;
 param: RES_capacity :=
@@ -115,20 +116,20 @@ param: RES_years :=
 param: RES_unit_CO2_emission :=
 1      0;
 
-param: Battery_Specific_Investment_Cost := 0.333;
-param: Battery_Specific_Electronic_Investment_Cost := 0.25;
-param: Battery_Specific_OM_Cost := 0.06;
-param: Battery_Discharge_Battery_Efficiency := 0.9;
-param: Battery_Charge_Battery_Efficiency := 0.9;
-param: Battery_Depth_of_Discharge := 0.2;
-param: Maximum_Battery_Discharge_Time := 4;
-param: Maximum_Battery_Charge_Time := 4;
-param: Battery_Cycles := 5000;
-param: Battery_Initial_SOC := 1;
-param: Battery_capacity := 0;
-param: BESS_unit_CO2_emission := 0;
+param: Battery_Specific_Investment_Cost := 0.45;
+param: Battery_Specific_Electronic_Investment_Cost := 0.18;
+param: Battery_Specific_OM_Cost := 0.0;
+param: Battery_Discharge_Battery_Efficiency := 0.94;
+param: Battery_Charge_Battery_Efficiency := 0.94;
+param: Battery_Depth_of_Discharge := 0.9;
+param: Maximum_Battery_Discharge_Time := 2;
+param: Maximum_Battery_Charge_Time := 2;
+param: Battery_Cycles := 5700;
+param: Battery_Initial_SOC := 1.0;
+param: Battery_capacity := 0.0;
+param: BESS_unit_CO2_emission := 0.0;
 
-param: Battery_Nominal_Capacity_milp := 1000;
+param: Battery_Nominal_Capacity_milp := 16130;
 
 param: Generator_Types := 1;
 param: Fuel_Specific_Cost_Calculation := 0; 
@@ -138,9 +139,9 @@ param: Generator_Names :=
 param: Generator_Efficiency :=
 1      0.3;                                                  
 param: Generator_Specific_Investment_Cost :=
-1      0.4;
+1      0.159;
 param: Generator_Specific_OM_Cost :=
-1      0.08;                                                   
+1      0.088;                                                   
 param: Generator_Lifetime :=
 1      20;
 param: Fuel_Names :=
@@ -148,7 +149,7 @@ param: Fuel_Names :=
 param: Fuel_LHV :=
 1      10140;
 param: Fuel_Specific_Start_Cost :=
-1      1.17;
+1      1.50;
 param: Fuel_Specific_Cost_Rate :=
 1      0;
 param: Generator_capacity :=
@@ -162,16 +163,66 @@ param: FUEL_unit_CO2_emission :=
 param: Generator_Min_output :=
 1      0.3;
 param: Generator_Nominal_Capacity_milp :=
-1      30000;
+1      400000;
 param: Generator_pgen :=
 1      0.01;
 
+param: Fuel_Cell_Types := 1;
+param: Fuel_Cell_Names :=
+1	'SOFC';
+param: Fuel_Cell_Efficiency :=
+1	0.536;
+param: Fuel_Cell_Specific_Investment_Cost :=
+1	8.38;
+param: Fuel_Cell_Specific_OM_Cost :=
+1	0.0157;
+param: Fuel_Cell_Lifetime :=
+1	20;
+param: Fuel_Cell_Stack_Replacement_Fraction :=
+1	0.203;
+param: Fuel_Cell_Stack_Lifetime :=
+1	8;
+param: Fuel_Cell_Fuel_Names :=
+1	'Biogas';
+param: Fuel_Cell_Fuel_LHV :=
+1	6250.0;
+param: Fuel_Cell_FUEL_unit_CO2_emission :=
+1	0.0;
+param: Fuel_Cell_Nominal_Capacity_milp :=
+1	20000.0;
+param: Fuel_Cell_Min_output :=
+1	0.3;
+param: Fuel_Cell_capacity :=
+1	0.0;
+param: Fuel_Cell_years :=
+1	0;
+param: Fuel_Cell_Fuel_Specific_Start_Cost :=
+1	0.0596;
+param: Fuel_Cell_Fuel_Specific_Cost_Rate :=
+1	0.0;
+param: Fuel_Cell_Start_Cost :=
+1	14.2;
+param: Fuel_Cell_Startup_Fuel :=
+1	3.9;
+param: Fuel_Cell_Initial_Online :=
+1	0;
+param: Fuel_Cell_Min_Up_Time :=
+1	24;
+param: Fuel_Cell_Min_Down_Time :=
+1	24;
+param: Fuel_Cell_Ramp_Rate :=
+1	0.69;
+param: Fuel_Cell_Unit_Commitment := 1;
+param: Fuel_Cell_Ramp_Constraint := 1;
+param: Islanding_Backup_Constraint := 0;
+param: Islanding_Backup_Share := 0.2;
+
 param: Year_Grid_Connection := 1;
 param: Grid_Sold_El_Price := 0;
-param: Grid_Purchased_El_Price := 0.138;
+param: Grid_Purchased_El_Price := 0.227;
 param: Grid_Distance := 0.5;
-param: Grid_Connection_Cost := 14000;
-param: Grid_Maintenance_Cost := 0.025;
+param: Grid_Connection_Cost := 0.0;
+param: Grid_Maintenance_Cost := 0.0;
 param: Maximum_Grid_Power := 80;
 param: Grid_Average_Number_Outages := 43.48;
 param: Grid_Average_Outage_Duration := 455;

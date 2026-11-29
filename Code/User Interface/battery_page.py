@@ -260,18 +260,18 @@ class BatteryPage(tk.Frame):
         
         # Define and grid the parameters as labels and entries
         self.battery_calc_params = {
-            "Battery_Specific_Investment_Cost": 0.15,
-            "Battery_Specific_Electronic_Investment_Cost": 0.05,
-            "Battery_Specific_OM_Cost": 0.06,
-            "Battery_Discharge_Battery_Efficiency": 0.98,
-            "Battery_Charge_Battery_Efficiency": 0.98,
-            "Battery_Depth_of_Discharge": 0.8,
-            "Maximum_Battery_Discharge_Time": 5,
-            "Maximum_Battery_Charge_Time": 5,
-            "Battery_Cycles": 6000,
+            "Battery_Specific_Investment_Cost": 0.45,
+            "Battery_Specific_Electronic_Investment_Cost": 0.18,
+            "Battery_Specific_OM_Cost": 0.0,
+            "Battery_Discharge_Battery_Efficiency": 0.94,
+            "Battery_Charge_Battery_Efficiency": 0.94,
+            "Battery_Depth_of_Discharge": 0.9,
+            "Maximum_Battery_Discharge_Time": 2,
+            "Maximum_Battery_Charge_Time": 2,
+            "Battery_Cycles": 5700,
             "Battery_Initial_SOC": 1.0,
             "BESS_unit_CO2_emission": 0.0,
-            "Battery_Nominal_Capacity_milp": 1000,
+            "Battery_Nominal_Capacity_milp": 16130,
             "Battery_capacity": 0.0
             }
         

@@ -11,6 +11,7 @@ from archetypes_page import ArchetypesPage
 from technologies_page import TechnologiesPage
 from battery_page import BatteryPage
 from generator_page import GeneratorPage
+from fuel_cell_page import FuelCellPage
 from grid_page import GridPage
 from plot_page import PlotPage
 from run_page import RunPage
@@ -45,7 +46,7 @@ class Application(ThemedTk):
         
         # Initialize frames
         self.frames = {}
-        for F in (StartPage, AdvancedPage, RECalculationPage, ArchetypesPage, TechnologiesPage, BatteryPage, GeneratorPage, GridPage, PlotPage, RunPage):
+        for F in (StartPage, AdvancedPage, RECalculationPage, ArchetypesPage, TechnologiesPage, BatteryPage, GeneratorPage, FuelCellPage, GridPage, PlotPage, RunPage):
             frame = F(parent=container, controller=self)
             self.frames[F.__name__] = frame
             frame.grid(row=0, column=0, sticky="nsew")
@@ -53,6 +54,12 @@ class Application(ThemedTk):
         self.show_frame("StartPage")
 
     def show_frame(self, page_name):
+        # Fuel-cell inputs are optional and must not be reachable while the
+        # fuel-cell connection is disabled.
+        if page_name == "FuelCellPage" and self.get_fuel_cell_connection_value() != 1:
+            self.show_GridPage()
+            return
+
         frame = self.frames[page_name]
         frame.tkraise()
         
@@ -74,9 +81,18 @@ class Application(ThemedTk):
 
     def get_generator_types_value(self):
         return self.frames["GeneratorPage"].Generator_Types_var.get()
+
+    def get_fuel_cell_types_value(self):
+        return self.frames["FuelCellPage"].Fuel_Cell_Types_var.get()
     
     def get_grid_connection_value(self):
         return self.frames["AdvancedPage"].Grid_Connection_var.get()
+
+    def get_grid_connection_type_value(self):
+        return self.frames["AdvancedPage"].Grid_Connection_Type_var.get()
+
+    def get_fuel_cell_connection_value(self):
+        return self.frames["StartPage"].Fuel_Cell_Connection_var.get()
 
     def get_grid_availability_value(self):
         return self.frames["AdvancedPage"].Grid_Availability_Simulation_var.get()
@@ -109,12 +125,16 @@ class Application(ThemedTk):
 
     def show_GeneratorPage(self):
         model_components = self.get_model_components_value()
-        grid_connection = self.get_grid_connection_value()
         if model_components == 0:  
             self.show_frame("GeneratorPage")
-        elif grid_connection == 1:
-            self.show_frame("GridPage")
-        else: self.show_frame("PlotPage")
+        else:
+            self.show_FuelCellPage()
+
+    def show_FuelCellPage(self):
+        if self.get_fuel_cell_connection_value() == 1:
+            self.show_frame("FuelCellPage")
+        else:
+            self.show_GridPage()
         
             
     def show_previous_page_from_battery(self):
@@ -128,30 +148,38 @@ class Application(ThemedTk):
             self.show_frame("TechnologiesPage")
             
     def show_previous_page_from_grid(self):
+        if self.get_fuel_cell_connection_value() == 1:
+            self.show_frame("FuelCellPage")
+        else:
+            self.show_previous_page_from_fuel_cell()
+
+    def show_previous_page_from_fuel_cell(self):
         model_components = self.get_model_components_value()
-        if model_components == 0 or model_components == 2:  
+        if model_components == 0 or model_components == 2:
             self.show_frame("GeneratorPage")
         else:
             self.show_frame("BatteryPage")
             
     def show_previous_page_from_plot(self):
         grid_connection = self.get_grid_connection_value()
-        model_components = self.get_model_components_value()
         if grid_connection == 1:
             self.show_frame("GridPage")
-        elif model_components == 0 or model_components == 2:
-            self.show_frame("GeneratorPage")
-        elif model_components == 1:
-            self.show_frame("BatteryPage")
+        elif self.get_fuel_cell_connection_value() == 1:
+            self.show_frame("FuelCellPage")
+        else:
+            self.show_previous_page_from_fuel_cell()
             
     def show_GridPage(self):
         grid_connection = self.get_grid_connection_value()
         grid_availability = self.get_grid_availability_value()
         if grid_connection == 1 and grid_availability == 1: 
            grid_page = self.frames.get("GridPage")
-           grid_page.display_extra_parameters()
+           grid_page.toggle_outage_parameters(1)   # outage inputs editable, used by the grid availability simulation
            self.show_frame("GridPage")
-        elif grid_connection == 1 and grid_availability == 0: self.show_frame("GridPage")
+        elif grid_connection == 1 and grid_availability == 0:
+           grid_page = self.frames.get("GridPage")
+           grid_page.toggle_outage_parameters(0)   # outage inputs greyed out, the grid availability csv is used
+           self.show_frame("GridPage")
         else: self.show_frame("PlotPage")
         
     def show_PlotPage(self):
@@ -164,20 +192,29 @@ class Application(ThemedTk):
         
     def save_all_data(self):
         grid_connection = int(self.get_grid_connection_value())
+        fuel_cell_connection = int(self.get_fuel_cell_connection_value())
         model_components = int(self.get_model_components_value())
         demand_generation = int(self.get_archetypes_value())
         res_calculation = int(self.get_res_calculation_value())
         # Initialize the data dictionary
         startpage_data = {'StartPage': self.frames['StartPage'].get_input_data()}
         data = startpage_data
-        advancedpage_data = {'AdvancedPage': self.frames['AdvancedPage'].get_input_data()}
-        data.update(advancedpage_data)
+        advanced_page = self.frames['AdvancedPage']
+        validated_advanced_data = advanced_page.get_validated_input_data()
+        if validated_advanced_data is None:
+            self.show_frame("AdvancedPage")
+            return
+        data.update({'AdvancedPage': validated_advanced_data})
         if model_components == 1:
             battery_data = {'BatteryPage' : self.frames['BatteryPage'].get_input_data()}
             data.update(battery_data)
         if grid_connection == 1: 
-            grid_data = {'GridPage' : self.frames['GridPage'].get_input_data()}
-            data.update(grid_data)
+            grid_page = self.frames['GridPage']
+            validated_grid_data = grid_page.get_validated_input_data()
+            if validated_grid_data is None:
+                self.show_frame("GridPage")
+                return
+            data.update({'GridPage': validated_grid_data})
         if demand_generation == 1: 
             demand_data = {'ArchetypesPage' : self.frames['ArchetypesPage'].get_input_data()}
             data.update(demand_data)
@@ -187,6 +224,14 @@ class Application(ThemedTk):
             
         technologies_data = {'TechnologiesPage': self.frames['TechnologiesPage'].get_input_data()}
         data.update(technologies_data)
+
+        if fuel_cell_connection == 1:
+            fuel_cell_page = self.frames['FuelCellPage']
+            validated_fuel_cell_data = fuel_cell_page.get_validated_input_data()
+            if validated_fuel_cell_data is None:
+                self.show_frame("FuelCellPage")
+                return
+            data.update({'FuelCellPage': validated_fuel_cell_data})
 
         if model_components == 0:
             generator_data = {'GeneratorPage' : self.frames['GeneratorPage'].get_input_data()}
@@ -214,8 +259,9 @@ class Application(ThemedTk):
      for page_data in data.values():
         parameters_to_update.update(page_data)
 
-     # Read the .dat file content
-     with open('Parameters_prova.dat', 'r') as file:
+     # Read the template independently of the directory used to launch the UI.
+     template_file_path = os.path.join(current_directory, 'Parameters_prova.dat')
+     with open(template_file_path, 'r') as file:
         content = file.readlines()
 
      # Open the file in write mode to update the content

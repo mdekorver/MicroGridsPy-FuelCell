@@ -23,30 +23,11 @@ from matplotlib import pyplot
 import re
 import os
 
-# new tryout plot as example
 
-def SimplePlot():
-# Create simple data
-    x = np.linspace(0, 10, 100)
-    y = x**2
-    
-    # Create the plot
-    plt.figure(figsize=(8, 6))
-    plt.plot(x, y, label='y = x²')
-    plt.title('Simple Plot Example')
-    plt.xlabel('X values')
-    plt.ylabel('Y values')
-    plt.legend()
-    plt.grid(True)
-    
-    # Save the plot
-    current_directory = os.path.dirname(os.path.abspath(__file__))
-    results_directory = os.path.join(current_directory, '..', 'Results/Plots')
-    plot_path = os.path.join(results_directory, 'SimplePlot.png')
-    plt.savefig(plot_path, dpi=300, bbox_inches='tight')
-    plt.close()
-    
-    print('Simple plot saved to:', plot_path)
+def _fuel_cell_colors(fuel_cell_types):
+    """Return a stable plotting color for each fuel-cell type."""
+    palette = plt.get_cmap('tab20')
+    return {fc: palette((fc + 9) % palette.N) for fc in range(1, fuel_cell_types + 1)}
 
 
 #%%
@@ -77,9 +58,11 @@ def DispatchPlot(instance,Time_Series,PlotScenario,PlotDate,PlotTime,PlotResolut
     ST = int(instance.Steps_Number.extract_values()[None])
     R  = int(instance.RES_Sources.extract_values()[None])
     G  = int(instance.Generator_Types.extract_values()[None])
+    FC = int(instance.Fuel_Cell_Types.extract_values()[None])
     
     RES_Names       = instance.RES_Names.extract_values()
     Generator_Names = instance.Generator_Names.extract_values()
+    Fuel_Cell_Names = instance.Fuel_Cell_Names.extract_values()
     if MILP_Formulation:
        BESSUnits = instance.Battery_Units.get_values()
        BESSNominalCapacitymilp = instance.Battery_Nominal_Capacity_milp.value
@@ -136,6 +119,10 @@ def DispatchPlot(instance,Time_Series,PlotScenario,PlotDate,PlotTime,PlotResolut
         y_Genset = {}
         for g in range(1,G+1):
             y_Genset[g] = Series.loc[:,idx[:,'Generator Production',Generator_Names[g],:]].values.flatten()/1e3 
+    y_Fuel_Cell = {}
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            y_Fuel_Cell[fc] = Series.loc[:,idx[:,'Fuel cell production',Fuel_Cell_Names[fc],:]].values.flatten()/1e3
     y_LostLoad    = Series.loc[:,idx[:,'Lost Load',:,:]].values.flatten()/1e3 
     y_Curtailment = -1*Series.loc[:,idx[:,'Curtailment',:,:]].values.flatten()/1e3 
     if instance.Grid_Connection.value == 1:
@@ -166,6 +153,9 @@ def DispatchPlot(instance,Time_Series,PlotScenario,PlotDate,PlotTime,PlotResolut
     if instance.Model_Components.value == 0 or instance.Model_Components.value == 2:
         for g in range(1,G+1):
             y_Stacked_pos += [y_Genset[g]]
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            y_Stacked_pos += [y_Fuel_Cell[fc]]
     y_Stacked_pos += [y_LostLoad]  
     y_Stacked_pos += [y_Curtailment]  
 
@@ -189,6 +179,7 @@ def DispatchPlot(instance,Time_Series,PlotScenario,PlotDate,PlotTime,PlotResolut
     RES_Colors  = instance.RES_Colors.extract_values()
     BESS_Color  = instance.Battery_Color()
     Generator_Colors = instance.Generator_Colors.extract_values()
+    Fuel_Cell_Colors = _fuel_cell_colors(FC)
     Lost_Load_Color = instance.Lost_Load_Color()
     Curtailment_Color = instance.Curtailment_Color()
     if instance.Grid_Connection.value == 1:
@@ -206,6 +197,9 @@ def DispatchPlot(instance,Time_Series,PlotScenario,PlotDate,PlotTime,PlotResolut
     if instance.Model_Components.value == 0 or instance.Model_Components.value == 2:
         for g in range(1,G+1):
             Colors_pos += ['#'+Generator_Colors[g]]
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            Colors_pos += [Fuel_Cell_Colors[fc]]
     Colors_pos += ['#'+Lost_Load_Color]  
     Colors_pos += ['#'+Curtailment_Color]  
     if instance.Grid_Connection.value == 1:
@@ -227,6 +221,9 @@ def DispatchPlot(instance,Time_Series,PlotScenario,PlotDate,PlotTime,PlotResolut
     if instance.Model_Components.value == 0 or instance.Model_Components.value == 2:
         for g in range(1,G+1):
             Labels_pos += [Generator_Names[g]]
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            Labels_pos += [Fuel_Cell_Names[fc]]
     Labels_pos += ['Lost load']  
     Labels_pos += ['Curtailment'] 
     if instance.Grid_Connection.value == 1:
@@ -318,10 +315,12 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
     ST = int(instance.Steps_Number.extract_values()[None])
     R  = int(instance.RES_Sources.extract_values()[None])
     G  = int(instance.Generator_Types.extract_values()[None])
+    FC = int(instance.Fuel_Cell_Types.extract_values()[None])
     
     RES_Names       = instance.RES_Names.extract_values()
     Generator_Names = instance.Generator_Names.extract_values()
     Fuel_Names      = instance.Fuel_Names.extract_values()
+    Fuel_Cell_Names = instance.Fuel_Cell_Names.extract_values()
     
     
     #%% Investment cash flows
@@ -346,9 +345,13 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
     for r in range(1,R+1):
         Investment_RES[RES_Names[r]] = [0 for y in range(Y)]
     Investment_Gen = {}
+    Investment_Fuel_Cell = {}
     Investment_Grid = [0 for y in range(Y)]
     for g in range(1,G+1):
         Investment_Gen[Generator_Names[g]] = [0 for y in range(Y)]
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            Investment_Fuel_Cell[Fuel_Cell_Names[fc]] = [0 for y in range(Y)]
 
     if ST == 1:
         if instance.Model_Components.value == 0 or instance.Model_Components.value == 1:
@@ -360,6 +363,9 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
         if instance.Model_Components.value == 0 or instance.Model_Components.value == 2:
             for g in range(1,G+1):
                 Investment_Gen[Generator_Names[g]][0] = Results['Costs'].loc[idx['Investment cost',Generator_Names[g],:,:],'Total'].values[0]
+        if instance.Fuel_Cell_Connection.value == 1:
+            for fc in range(1, FC+1):
+                Investment_Fuel_Cell[Fuel_Cell_Names[fc]][0] = Results['Costs'].loc[idx['Investment cost',Fuel_Cell_Names[fc],:,:],'Total'].values[0]
     else:
         for st in range(1,ST+1):
             for y in range(1,Y+1):
@@ -373,6 +379,9 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
                     if instance.Model_Components.value == 0 or instance.Model_Components.value == 2:
                         for g in range(1,G+1):
                             Investment_Gen[Generator_Names[g]][y-1] = Results['Costs'].loc[idx['Investment cost',Generator_Names[g],:,:],'Step 1'].values[0]                
+                    if instance.Fuel_Cell_Connection.value == 1:
+                        for fc in range(1, FC+1):
+                            Investment_Fuel_Cell[Fuel_Cell_Names[fc]][y-1] = Results['Costs'].loc[idx['Investment cost',Fuel_Cell_Names[fc],:,:],'Step 1'].values[0]
                 if st!=1:
                     if y==tup_list[st-2][0]:
                         if instance.Model_Components.value == 0 or instance.Model_Components.value == 1:
@@ -384,6 +393,9 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
                         if instance.Model_Components.value == 0 or instance.Model_Components.value == 2:
                             for g in range(1,G+1):
                                 Investment_Gen[Generator_Names[g]][y-1] = Results['Costs'].loc[idx['Investment cost',Generator_Names[g],:,:],'Step '+str(st)].values[0]
+                        if instance.Fuel_Cell_Connection.value == 1:
+                            for fc in range(1, FC+1):
+                                Investment_Fuel_Cell[Fuel_Cell_Names[fc]][y-1] = Results['Costs'].loc[idx['Investment cost',Fuel_Cell_Names[fc],:,:],'Step '+str(st)].values[0]
 #%% Yearly cash flows
     if instance.Model_Components.value == 0 or instance.Model_Components.value == 1:
         Fixed_costs_BESS = Results['Yearly cash flows'].loc[:,idx['Fixed costs', 'Battery bank', :, :]].values
@@ -396,6 +408,10 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
         Fixed_costs_Gen = {}
         for g in range(1,G+1):
             Fixed_costs_Gen[g] = Results['Yearly cash flows'].loc[:,idx['Fixed costs', Generator_Names[g], :, :]].values
+    Fixed_costs_Fuel_Cell = {}
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            Fixed_costs_Fuel_Cell[fc] = Results['Yearly cash flows'].loc[:,idx['Fixed costs', Fuel_Cell_Names[fc], :, :]].values
     
     lostloadcost = {}
     bessreplacementcost = {}
@@ -440,6 +456,7 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
     BESS_Color  = instance.Battery_Color()
     Grid_Color = instance.Energy_From_Grid_Color()
     Generator_Colors = instance.Generator_Colors.extract_values()
+    Fuel_Cell_Colors = _fuel_cell_colors(FC)
     Lost_Load_Color = instance.Lost_Load_Color()
 
     x_positions = np.arange(Y)
@@ -488,6 +505,17 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
                 bottom=investment_base,  
                 zorder=3)
             investment_base = [a+b for a, b in zip(investment_base, Investment_Gen[Generator_Names[g]])]
+
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            ax1.bar(x_positions,
+                    Investment_Fuel_Cell[Fuel_Cell_Names[fc]],
+                    color=Fuel_Cell_Colors[fc],
+                    edgecolor='black',
+                    label=Fuel_Cell_Names[fc],
+                    bottom=investment_base,
+                    zorder=3)
+            investment_base = [a+b for a, b in zip(investment_base, Investment_Fuel_Cell[Fuel_Cell_Names[fc]])]
 
     # Set the labels, legends, and titles for the investment costs graph (ax1)
     ax1.set_xticks(x_positions)
@@ -554,6 +582,19 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
                     bottom=om_base,
                     zorder = 3)   
             om_base = [a+b for (a,b) in zip(om_base, [Fixed_costs_Gen[g][i][0] for i in range(len(Fixed_costs_Gen[g]))])]
+
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC+1):
+            fuel_cell_fixed_cost = [Fixed_costs_Fuel_Cell[fc][i][0] for i in range(len(Fixed_costs_Fuel_Cell[fc]))]
+            ax2.bar(x_positions,
+                    fuel_cell_fixed_cost,
+                    color=Fuel_Cell_Colors[fc],
+                    edgecolor='black',
+                    hatch='x',
+                    label='_nolegend_',
+                    bottom=om_base,
+                    zorder=3)
+            om_base = [a+b for a, b in zip(om_base, fuel_cell_fixed_cost)]
 
     "Variable costs"
     ax2.bar(x_positions, 
@@ -636,6 +677,10 @@ def CashFlowPlot(instance,Results,PlotResolution,PlotFormat):
         for g in range(1, G + 1):
             ax2.bar(0, 0, color='#' + Generator_Colors[g], edgecolor='black', label=Generator_Names[g], zorder=3)
 
+    if instance.Fuel_Cell_Connection.value == 1:
+        for fc in range(1, FC + 1):
+            ax2.bar(0, 0, color=Fuel_Cell_Colors[fc], edgecolor='black', label=Fuel_Cell_Names[fc], zorder=3)
+
 
     # Set the labels, ticks, and grid for the second subplot (ax2)
     ax2.set_xlabel('Years', fontsize='large')  # Set the font size as needed
@@ -674,12 +719,15 @@ def SizePlot(instance, Results, PlotResolution, PlotFormat):
     ST = int(instance.Steps_Number.extract_values()[None])
     R = int(instance.RES_Sources.extract_values()[None])
     G = int(instance.Generator_Types.extract_values()[None])
+    FC = int(instance.Fuel_Cell_Types.extract_values()[None])
     component = instance.Model_Components.value
 
     RES_Names = instance.RES_Names.extract_values()
     Generator_Names = instance.Generator_Names.extract_values()
+    Fuel_Cell_Names = instance.Fuel_Cell_Names.extract_values()
     RES_Colors = instance.RES_Colors.extract_values()
     Generator_Colors = instance.Generator_Colors.extract_values()
+    Fuel_Cell_Colors = _fuel_cell_colors(FC)
     BESS_Color = instance.Battery_Color()
 
     # Single step or multiple steps
@@ -687,7 +735,10 @@ def SizePlot(instance, Results, PlotResolution, PlotFormat):
         fig, ax1 = plt.subplots(figsize=(20, 15))
         ax2 = ax1.twinx() if component in [0, 1] else None
 
-        x_positions = np.arange(R + G + 1) if component == 0 else np.arange(R + G) if component == 2 else np.arange(R + 1)
+        generator_count = G if component != 1 else 0
+        battery_count = 1 if component in [0, 1] else 0
+        fuel_cell_count = FC if instance.Fuel_Cell_Connection.value == 1 else 0
+        x_positions = np.arange(R + generator_count + fuel_cell_count + battery_count)
         x_ticks = []
 
         # Plotting for RES
@@ -710,6 +761,18 @@ def SizePlot(instance, Results, PlotResolution, PlotFormat):
                         label=Generator_Names[g],
                         zorder=3)
                 x_ticks.append(Generator_Names[g])
+
+        # Plotting for fuel cells
+        fuel_cell_offset = R + generator_count
+        if instance.Fuel_Cell_Connection.value == 1:
+            for fc in range(1, FC + 1):
+                ax1.bar(x_positions[fuel_cell_offset + fc - 1],
+                        Results['Size'].loc[pd.IndexSlice[Fuel_Cell_Names[fc], :], 'Total'].values[0],
+                        color=Fuel_Cell_Colors[fc],
+                        edgecolor='black',
+                        label=Fuel_Cell_Names[fc],
+                        zorder=3)
+                x_ticks.append(Fuel_Cell_Names[fc])
 
         # Plotting for Battery
         if component in [0, 1]:
@@ -762,6 +825,19 @@ def SizePlot(instance, Results, PlotResolution, PlotFormat):
                         zorder=3, 
                         bottom=base)
                 base = [a+b for a, b in zip(base, Results['Size'].loc[pd.IndexSlice[Generator_Names[g], :], steps].values[0])]
+
+        # Plotting for fuel cells
+        if instance.Fuel_Cell_Connection.value == 1:
+            for fc in range(1, FC + 1):
+                fuel_cell_size = Results['Size'].loc[pd.IndexSlice[Fuel_Cell_Names[fc], :], steps].values[0]
+                ax1.bar(x_positions,
+                        fuel_cell_size,
+                        color=Fuel_Cell_Colors[fc],
+                        edgecolor='black',
+                        label=Fuel_Cell_Names[fc],
+                        zorder=3,
+                        bottom=base)
+                base = [a+b for a, b in zip(base, fuel_cell_size)]
 
         # Plotting for Battery
         if component in [0, 1]:

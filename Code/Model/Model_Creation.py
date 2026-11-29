@@ -1,6 +1,4 @@
-
-
-from pyomo.environ import Param, RangeSet, Any, NonNegativeReals, NonNegativeIntegers, Var, Set, Reals, Binary 
+from pyomo.environ import BuildCheck, Param, RangeSet, Any, NonNegativeReals, NonNegativeIntegers, PositiveIntegers, Var, Set, Reals, Binary
 from Initialize import * # Import library with initialitation functions for the parameters
 
 def Model_Creation(model):
@@ -67,6 +65,7 @@ def Model_Creation(model):
     model.Steps_Number                      = Param(initialize = Initialize_Upgrades_Number)             # Number of steps
     model.RES_Sources                       = Param(within=NonNegativeIntegers)                          # Number of Renewable Energy Sources (RES) types
     model.Generator_Types                   = Param(within=NonNegativeIntegers)                          # Number of different types of gensets
+    model.Fuel_Cell_Types                   = Param(within=NonNegativeIntegers)                          # Number of different types of fuel cells
     model.Year_Grid_Connection              = Param(within=NonNegativeIntegers)                          # Year at which microgrid is connected to the national grid (starting from 1)
     model.Renewable_Penetration             = Param(within=NonNegativeReals)                             # Fraction of electricity produced by renewable sources. Number from 0 to 1. 
     model.Renewables_Total_Area             = Param(within=NonNegativeReals,
@@ -92,6 +91,10 @@ def Model_Creation(model):
     model.RE_Supply_Calculation             = Param(within=Binary)                                    # 1 to select solar PV and wind production time series calculation (using NASA POWER data), 0 otherwise
     model.Demand_Profile_Generation         = Param(within=Binary)                                    # 1 to select load demand profile generation (with demand archetypes), 0 otherwise
     model.Grid_Connection                   = Param(within=Binary)                                    # 1 to select grid connection during project lifetime, 0 otherwise
+    model.Fuel_Cell_Connection              = Param(within=Binary)                                    # 1 to include fuel cells, 0 otherwise
+    model.Fuel_Cell_Unit_Commitment         = Param(within=Binary)                                    # MILP only. 1: modules can switch on and off (online modules, start-up costs, start-aware ramp limits); 0: modules cannot switch off and always run between Fuel_Cell_Min_output and 100%
+    model.Fuel_Cell_Ramp_Constraint         = Param(within=Binary)                                    # 1 to limit the SOFC hour-to-hour output ramp, 0 only for model validation
+    model.Islanding_Backup_Constraint       = Param(within=Binary)                                    # 1 to require a minimum share of demand from grid-forming components (genset, battery; off-grid also the SOFC) during grid outages, 0 otherwise
     model.Grid_Availability_Simulation      = Param(within=Binary)                                    # 1 to simulate grid availability, 0 otherwise
     model.Grid_Connection_Type              = Param(within=Binary)                                    # 0 for sell/purchase power with the national grid, 1 for purchase only
     model.Plot_Max_Cost                     = Param(within=Binary)                                    # 1 if the Pareto curve has to include the point at maxNPC/maxOperationCost, 0 otherwise
@@ -108,14 +111,13 @@ def Model_Creation(model):
     model.scenarios                         = RangeSet(1, model.Scenarios)                                # Creation of a set from 1 to the number of scenarios to analized
     model.renewable_sources                 = RangeSet(1, model.RES_Sources)                              # Creation of a set from 1 to the number of RES technologies to analized
     model.generator_types                   = RangeSet(1, model.Generator_Types)                          # Creation of a set from 1 to the number of generators types to analized
+    model.fuel_cell_types                   = RangeSet(1, model.Fuel_Cell_Types)                          # Creation of a set from 1 to the number of fuel cell types to analized
     model.steps                             = RangeSet(1, model.Steps_Number)                             # Creation of a set from 1 to the number of investment decision steps
     model.years_steps                       = Set(dimen = 2, initialize=Initialize_YearUpgrade_Tuples)    # 2D set of tuples: it associates each year to the corresponding investment decision step
     model.years_grid_connection             = RangeSet(model.Year_Grid_Connection,model.Years)            # Creation of a set from year of grid connection to last year
     model.Scenario_Weight                   = Param(model.scenarios, within=NonNegativeReals)
 
-
-    
-    "Parameters of RES Technologies" 
+    "Parameters of RES Technologies"
     model.RES_Names                    = Param(model.renewable_sources,
                                                within=Any)                          # RES names
     model.RES_Nominal_Capacity         = Param(model.renewable_sources,
@@ -241,28 +243,38 @@ def Model_Creation(model):
                                                       within=Any,
                                                       initialize=Initialize_Generator_Marginal_Cost_milp_1)  # Slope of the cost curve of the part load generator
 
-    # --- Fuel Cell ---
-#    model.Fuel_Cell_Types                    = Param(within=NonNegativeIntegers)                       # Number of fuel cell types
-#    model.fuel_cell_types                    = RangeSet(1, model.Fuel_Cell_Types)
+# --- Fuel Cell ---
 
-#    model.Fuel_Cell_Names                    = Param(model.fuel_cell_types, within=Any)
-#    model.Fuel_Cell_Efficiency               = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_Specific_Investment_Cost = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_Specific_OM_Cost         = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_Lifetime                 = Param(model.fuel_cell_types, within=NonNegativeIntegers)
+    "Parameters of the fuel cell"
+    model.Fuel_Cell_Names                    = Param(model.fuel_cell_types, within=Any)                # Fuel cell names
+    model.Fuel_Cell_Efficiency               = Param(model.fuel_cell_types, within=NonNegativeReals)   # Fuel cell efficiency to transform fuel into electricity [-]
+    model.Fuel_Cell_Specific_Investment_Cost = Param(model.fuel_cell_types, within=NonNegativeReals)   # Cost of the fuel cell [USD/W]
+    model.Fuel_Cell_Specific_OM_Cost         = Param(model.fuel_cell_types, within=NonNegativeReals)   # Yearly O&M cost as a fraction of the investment cost [-]
+    model.Fuel_Cell_Lifetime                 = Param(model.fuel_cell_types, within=NonNegativeIntegers) # Lifetime of the fuel cell without its stack [y]
+    model.Fuel_Cell_Stack_Replacement_Fraction = Param(model.fuel_cell_types, within=NonNegativeReals)  # Cost of a new stack as a fraction of the investment cost
+    model.Fuel_Cell_Stack_Lifetime           = Param(model.fuel_cell_types, within=PositiveIntegers)   # Years between stack replacements
+    model.Fuel_Cell_Fuel_Names               = Param(model.fuel_cell_types, within=Any)                # Fuel names
+    model.Fuel_Cell_Fuel_LHV                 = Param(model.fuel_cell_types, within=NonNegativeReals)   # Lower heating value of the fuel [Wh/m3]
+    model.Fuel_Cell_FUEL_unit_CO2_emission   = Param(model.fuel_cell_types, within=NonNegativeReals)   # CO2 emission per m3 of fuel [kgCO2/m3]
+    # Brownfield
+    model.Fuel_Cell_capacity                 = Param(model.fuel_cell_types, within=NonNegativeReals)   # Existing capacity of fuel cell [W]
+    model.Fuel_Cell_years                    = Param(model.fuel_cell_types, within=NonNegativeIntegers) # How many years ago the fuel cell was installed [y]
+    # MILP Formulation
+    model.Fuel_Cell_Nominal_Capacity_milp    = Param(model.fuel_cell_types, within=NonNegativeReals)   # Nominal capacity of one fuel cell module [W]
+    model.Fuel_Cell_Min_output               = Param(model.fuel_cell_types, within=NonNegativeReals)   # Minimum output of a running module as a fraction of its nominal capacity; without unit commitment all installed modules always run at least at this output
+    # Variable Fuel Cost
+    model.Fuel_Cell_Fuel_Specific_Start_Cost = Param(model.fuel_cell_types, within=NonNegativeReals)   # Fuel price in the first project year [USD/m3]
+    model.Fuel_Cell_Fuel_Specific_Cost_Rate  = Param(model.fuel_cell_types, within=Reals)              # Yearly change of the fuel price [-]
 
-#    model.Fuel_Cell_Fuel_Names               = Param(model.fuel_cell_types, within=Any)
-#    model.Fuel_Cell_Fuel_LHV                 = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_FUEL_unit_CO2_emission   = Param(model.fuel_cell_types, within=NonNegativeReals)
+    # Unit commitment, MILP only (Fuel_Cell_Unit_Commitment = 1): start cost, heat-up biogas, and the switched-off minimum up/down time
+    model.Fuel_Cell_Start_Cost               = Param(model.fuel_cell_types, within=NonNegativeReals)    # USD per module per start: electricity consumed during start-up, converted to USD
+    model.Fuel_Cell_Startup_Fuel             = Param(model.fuel_cell_types, within=NonNegativeReals)    # hours of full-load-equivalent fuel burned per module per start (heat-up energy)
+    model.Fuel_Cell_Initial_Online           = Param(model.fuel_cell_types, within=NonNegativeIntegers) # modules hot before hour 1 of year 1 (boundary term only)
+    model.Fuel_Cell_Min_Up_Time              = Param(model.fuel_cell_types, within=NonNegativeIntegers) # a started module stays online at least this many hours (constraint switched off in Model_Resolution)
+    model.Fuel_Cell_Min_Down_Time            = Param(model.fuel_cell_types, within=NonNegativeIntegers) # a shut-down module stays offline at least this many hours (constraint switched off in Model_Resolution)
 
-#    model.Fuel_Cell_Nominal_Capacity_milp    = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_Min_output               = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_pgen                     = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_capacity                 = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_years                    = Param(model.fuel_cell_types, within=NonNegativeIntegers)
-
-#    model.Fuel_Cell_Fuel_Specific_Start_Cost = Param(model.fuel_cell_types, within=NonNegativeReals)
-#    model.Fuel_Cell_Fuel_Specific_Cost_Rate  = Param(model.fuel_cell_types, within=Reals)
+    # SOFC ramp limit. Should always be active: Fuel_Cell_Ramp_Constraint = 0 exists only for model validation
+    model.Fuel_Cell_Ramp_Rate               = Param(model.fuel_cell_types, within=NonNegativeReals)    # max output change per hour, as a fraction: of each running module (MILP with unit commitment) or of the installed capacity (LP, and MILP without unit commitment); with unit commitment a starting or stopping module changes by Fuel_Cell_Min_output instead
 
 # --- National Grid ---
 
@@ -279,9 +291,19 @@ def Model_Creation(model):
                                                        model.periods,
                                                        within=Any,
                                                        initialize = Initialize_Grid_Availability)
-    model.Grid_Average_Number_Outages          = Param(within=NonNegativeReals) 
-    model.Grid_Average_Outage_Duration         = Param(within=NonNegativeReals)                
-    model.National_Grid_Specific_CO2_emissions = Param(within=NonNegativeReals)  
+    model.Grid_Average_Number_Outages          = Param(within=NonNegativeReals)
+    model.Grid_Average_Outage_Duration         = Param(within=NonNegativeReals)
+    model.National_Grid_Specific_CO2_emissions = Param(within=NonNegativeReals)
+    model.Islanding_Backup_Share               = Param(within=NonNegativeReals)                       # min fraction of hourly demand the grid-forming components must supply during a grid outage (off-grid: every hour)
+
+    def Validate_Grid_Prices(model):
+        if (model.Grid_Connection.value == 1
+                and model.Grid_Connection_Type.value == 0
+                and model.MILP_Formulation.value == 0):
+            return model.Grid_Sold_El_Price.value <= model.Grid_Purchased_El_Price.value
+        return True
+
+    model.Grid_Price_Validation = BuildCheck(rule=Validate_Grid_Prices)
     
  
     "Parameters of the electricity balance"                  
@@ -414,35 +436,49 @@ def Model_Creation(model):
                                                   model.periods,
                                                   within=NonNegativeReals)              # Energy produced by the last generator in partial load
 
-#    "Variables associated to the fuel cell"
-#    model.Fuel_Cell_Nominal_Capacity = Var(model.steps,
-#                                           model.fuel_cell_types,
-#                                           within=NonNegativeReals)
-#
-#    model.Fuel_Cell_Energy_Production = Var(model.scenarios,
-#                                           model.years,
-#                                           model.fuel_cell_types,
-#                                           model.periods,
-#                                           within=NonNegativeReals)
-#
-#    model.Fuel_Cell_Total_Fuel_Cost_Act = Var(model.scenarios,
-#                                             model.fuel_cell_types,
-#                                             within=NonNegativeReals)
-#    model.Fuel_Cell_Total_Fuel_Cost_NonAct = Var(model.scenarios,
-#                                                model.fuel_cell_types,
-#                                                within=NonNegativeReals)
-#
-#    model.Fuel_Cell_FUEL_emission = Var(model.scenarios,
-#                                       model.years,
-#                                       model.fuel_cell_types,
-#                                       model.periods,
-#                                       within=NonNegativeReals)
-#    model.Fuel_Cell_Scenario_FUEL_emission = Var(model.scenarios,
-#                                                within=NonNegativeReals)
-#    model.Fuel_Cell_Units = Var(model.steps,
-#                               model.fuel_cell_types,
-#                               within=NonNegativeIntegers)
-#    
+    "Variables associated to the fuel cell"
+    model.Fuel_Cell_Nominal_Capacity = Var(model.steps,
+                                           model.fuel_cell_types,
+                                           within=NonNegativeReals)        # Installed fuel cell capacity [W] (LP)
+
+    model.Fuel_Cell_Energy_Production = Var(model.scenarios,
+                                           model.years,
+                                           model.fuel_cell_types,
+                                           model.periods,
+                                           within=NonNegativeReals)        # Energy produced by the fuel cell [Wh]
+
+    model.Fuel_Cell_Total_Fuel_Cost_Act = Var(model.scenarios,
+                                             model.fuel_cell_types,
+                                             within=NonNegativeReals)      # Fuel cost, with unit commitment plus start-up costs, discounted [USD]
+    model.Fuel_Cell_Total_Fuel_Cost_NonAct = Var(model.scenarios,
+                                                model.fuel_cell_types,
+                                                within=NonNegativeReals)   # Same, not discounted [USD]
+    model.FC_Replacement_Cost_Act = Var(within=NonNegativeReals)                    # Discounted SOFC stack replacement cost [USD]
+    model.FC_Replacement_Cost_NonAct = Var(within=NonNegativeReals)                 # Undiscounted SOFC stack replacement cost [USD]
+
+    # MILP Formulation
+    model.Fuel_Cell_Units = Var(model.steps,
+                               model.fuel_cell_types,
+                               within=NonNegativeIntegers)  # Installed fuel cell modules of Fuel_Cell_Nominal_Capacity_milp each
+    # Unit commitment (only used with Fuel_Cell_Unit_Commitment = 1, see Model_Resolution.py)
+    model.Fuel_Cell_Online_Units = Var(model.scenarios,
+                                      model.years,
+                                      model.fuel_cell_types,
+                                      model.periods,
+                                      within=NonNegativeIntegers)       # Number of modules online in hour t, so each module can be on or off
+    model.Fuel_Cell_Startup_Units = Var(model.scenarios,
+                                        model.years,
+                                        model.fuel_cell_types,
+                                        model.periods,
+                                        within=NonNegativeReals)        # Modules that start in hour t. Continuous: every start has a cost, so only real starts are counted, and Online is integer
+    # Modules that shut down in hour t, only needed for the minimum down-time. A shutdown has no cost, so the value
+    # may be too high; that only makes the minimum down-time stricter. Switched off together with the minimum
+    # down-time in Model_Resolution.py.
+    # model.Fuel_Cell_Shutdown_Units = Var(model.scenarios,
+    #                                      model.years,
+    #                                      model.fuel_cell_types,
+    #                                      model.periods,
+    #                                      within=NonNegativeReals)
 
     "Variable associated to the National Grid"  
     model.Total_Revenues_Act                = Var(model.scenarios,

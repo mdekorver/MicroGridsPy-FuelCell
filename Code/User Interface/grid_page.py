@@ -92,10 +92,38 @@ class GridPage(tk.Frame):
                 break  
     
         if not all_filled: return
+        if not self.validate_grid_prices(): return
         if self.Year_Grid_Connection_var.get() > self.backup_var.get():
                 tk.messagebox.showerror("Error", "Year Grid Connection can not exceed the Total Project Duration")
                 return False
         self.controller.show_frame("PlotPage")
+
+    def validate_grid_prices(self):
+        values = {}
+        for var, label, entry in self.grid_params_entries:
+            raw_value = entry.get().strip()
+            if not raw_value:
+                messagebox.showwarning(
+                    "Missing grid parameter",
+                    f"Please fill in the required field for {label.cget('text')}.",
+                )
+                entry.focus_set()
+                return False
+            values[label.cget("text")] = float(raw_value)
+
+        if (
+            self.controller.get_grid_connection_type_value() != 0
+            or self.controller.get_milp_formulation_value() == 1
+        ):
+            return True
+
+        if values["Grid_Sold_El_Price"] > values["Grid_Purchased_El_Price"]:
+            messagebox.showerror(
+                "Invalid grid prices",
+                "For an LP purchase/sell model, the grid selling price cannot exceed the grid purchasing price.",
+            )
+            return False
+        return True
     
     def validate_integer(self, P):
         if P == "": return True
@@ -122,26 +150,13 @@ class GridPage(tk.Frame):
             return (self.register(self.validate_float), '%P')
         return None
         
-    def display_extra_parameters(self):
-        extra_params = [
-            ("Grid_Average_Number_Outages", 43.48, "Average number of outages in the national grid in a year (0 to simulate ideal power grid)"),
-            ("Grid_Average_Outage_Duration", 455.0, "Average duration of an outage [min] (0 to simulate ideal power grid)")]
+    def toggle_outage_parameters(self, grid_availability_simulation):
+        new_state = 'normal' if grid_availability_simulation == 1 else 'disabled'  # editable only when Grid Availability simulation is activated (Advanced page)
+        for (var, label, entry) in self.grid_params_entries:
+            if label.cget('text') in self.outage_parameters:
+                label.config(state=new_state)
+                entry.config(state=new_state)
 
-        for param, value, tooltip_text in extra_params:
-            row = len(self.grid_params_entries) + 4  # Calculate the next row number dynamically
-            # Create and grid the label for the extra parameter
-            label = ttk.Label(self.inner_frame, text=param)
-            label.grid(row=row, column=0, sticky='w')
-            # Create and grid the entry for the extra parameter
-            var = tk.DoubleVar(value=value)
-            vcmd = self.get_validation_command(param, value)
-            entry = ttk.Entry(self.inner_frame, textvariable=var,validate='key', validatecommand=vcmd)
-            entry.grid(row=row, column=1, sticky='w')
-            create_tooltip(entry, tooltip_text)  # Assuming create_tooltip is a pre-defined function
-
-            # Store the label and entry in the list for future reference or clearing
-            self.grid_params_entries.append((var, label, entry))
-        
     def setup_scrollable_area(self):
         # Create the main container frame
         self.main_frame = ttk.Frame(self)
@@ -239,11 +254,11 @@ class GridPage(tk.Frame):
         # Define and grid the parameters as labels and entries
         self.grid_params = {
             "Grid_Sold_El_Price": 0.0,
-            "Grid_Purchased_El_Price": 0.138,
+            "Grid_Purchased_El_Price": 0.227,
             "Grid_Distance": 0.5,
-            "Grid_Connection_Cost": 14000.0,
-            "Grid_Maintenance_Cost": 0.025,
-            "Maximum_Grid_Power": 80.0,
+            "Grid_Connection_Cost": 0.0,
+            "Grid_Maintenance_Cost": 0.0,
+            "Maximum_Grid_Power": 640.0,
             "Grid_Average_Number_Outages": 43.48,
             "Grid_Average_Outage_Duration": 455.0,
             "National_Grid_Specific_CO2_emissions": 0.1495
@@ -256,10 +271,11 @@ class GridPage(tk.Frame):
             "Grid_Connection_Cost": "Investment cost of grid connection, i.e., extension of power line + transformer costs [USD/km]",
             "Grid_Maintenance_Cost": "O&M cost for maintenance of the power line and transformer as a fraction of investment cost [-]",
             "Maximum_Grid_Power": "Maximum active power that can be injected/withdrawn to/from the grid [kW]",
-            "Grid_Average_Number_Outages": "Average number of outages in the national grid in a year (0 to simulate ideal power grid)",
-            "Grid_Average_Outage_Duration": "Average duration of an outage [min] (0 to simulate ideal power grid)",
+            "Grid_Average_Number_Outages": "Average number of outages in the national grid in a year (0 to simulate ideal power grid). Only used when Grid Availability is activated in Advanced Features.",
+            "Grid_Average_Outage_Duration": "Average duration of an outage [min] (0 to simulate ideal power grid). Only used when Grid Availability is activated in Advanced Features.",
             "National_Grid_Specific_CO2_emissions": "Specific CO2 emissions by the considered national grid [kgCO2/kWh]"
             }
+        self.outage_parameters = {"Grid_Average_Number_Outages", "Grid_Average_Outage_Duration"}  # only used by the grid availability simulation
 
         self.grid_params_entries = []
         for i, (param, value) in enumerate(self.grid_params.items(), start=4):
@@ -272,6 +288,7 @@ class GridPage(tk.Frame):
             tooltip_text = self.grid_params_tooltips.get(param, "No description available")
             create_tooltip(entry, tooltip_text)
             self.grid_params_entries.append((var, label, entry))
+        self.toggle_outage_parameters(0)  # greyed out by default, Grid Availability simulation is off by default
             
         
         
@@ -282,5 +299,10 @@ class GridPage(tk.Frame):
             param = label.cget("text")
             grid_data[param] = var.get()  # Retrieve the value from the entry widget
         return grid_data
+
+    def get_validated_input_data(self):
+        if not self.validate_grid_prices():
+            return None
+        return self.get_input_data()
 
 

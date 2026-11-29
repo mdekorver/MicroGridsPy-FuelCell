@@ -61,6 +61,11 @@ def TimeSeries(instance):
     RES_Names       = instance.RES_Names.extract_values()
     Generator_Names = instance.Generator_Names.extract_values()
     Fuel_Names      = instance.Fuel_Names.extract_values()
+    Fuel_Cell_Names = instance.Fuel_Cell_Names.extract_values()
+    Fuel_Cell_Fuel_Names = instance.Fuel_Cell_Fuel_Names.extract_values()
+    Fuel_Cell_Fuel_LHV = instance.Fuel_Cell_Fuel_LHV.extract_values()
+    Fuel_Cell_Efficiency = instance.Fuel_Cell_Efficiency.extract_values()
+    Fuel_Cell_FUEL_unit_CO2_emission = instance.Fuel_Cell_FUEL_unit_CO2_emission.extract_values()
 
     StartDate       = pd.to_datetime(instance.StartDate())    
     start_year      = StartDate.year
@@ -105,12 +110,18 @@ def TimeSeries(instance):
     Lost_Load                   = instance.Lost_Load.get_values()
     Electric_Demand             = instance.Energy_Demand.extract_values() 
     Electricity_From_Grid       = instance.Energy_From_Grid.get_values() 
-    Electricity_To_Grid         = instance.Energy_To_Grid.get_values()   
+    if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type.value == 0:
+        Electricity_To_Grid     = instance.Energy_To_Grid.get_values()
     
     BESS_SOC                    = instance.Battery_SOC.get_values()
     LHV                         = instance.Fuel_LHV.extract_values()
     Generator_Efficiency        = instance.Generator_Efficiency.extract_values()
     FUEL_emission               = instance.FUEL_emission.get_values()
+    Fuel_Cell_Energy_Production = instance.Fuel_Cell_Energy_Production.get_values()
+    fuel_cell_uc = (instance.Fuel_Cell_Unit_Commitment.value == 1 and instance.MILP_Formulation.value == 1)   # True with SOFC unit commitment (MILP only)
+    if fuel_cell_uc:
+        Fuel_Cell_Online_Units_v  = instance.Fuel_Cell_Online_Units.get_values()    # committed (hot) modules, keyed (s, y, fc, t)
+        Fuel_Cell_Startup_Units_v = instance.Fuel_Cell_Startup_Units.get_values()   # modules starting in hour t
     
     "Creating TimeSeries dictionary and exporting excel"
     TimeSeries = {}
@@ -193,14 +204,21 @@ def TimeSeries(instance):
             LL               = pd.DataFrame([Lost_Load[(s,y,t)] for t in range(1,P+1)])
             CURTAIL          = pd.DataFrame([Curtailment[(s,y,t)] for t in range(1,P+1)])
             EL_FROM_GRID     = pd.DataFrame([Electricity_From_Grid[(s,y,t)] for t in range(1,P+1)]) 
-            EL_TO_GRID       = pd.DataFrame([Electricity_To_Grid[(s,y,t)] for t in range(1,P+1)])    
+            if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type.value == 0:
+                EL_TO_GRID   = pd.DataFrame([Electricity_To_Grid[(s,y,t)] for t in range(1,P+1)])
             if instance.Model_Components.value == 0 or instance.Model_Components.value == 1: 
                 if instance.Grid_Connection.value == 1:
-                    TimeSeries[s][y] = pd.concat([TimeSeries[s][y], BESS_OUT, BESS_IN, LL, CURTAIL, EL_FROM_GRID,EL_TO_GRID], axis=1) 
-                    scenario_header  += ['Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s)]
-                    flow_header      += ['Battery Discharge','Battery Charge','Lost Load','Curtailment','Electricity from grid','Electricity to grid'] 
-                    component_header += ['','','','','','']
-                    unit_header      += ['Wh','Wh','Wh','Wh','Wh','Wh']
+                    grid_flows = [EL_FROM_GRID]
+                    grid_flow_headers = ['Electricity from grid']
+                    if instance.Grid_Connection_Type.value == 0:
+                        grid_flows.append(EL_TO_GRID)
+                        grid_flow_headers.append('Electricity to grid')
+                    TimeSeries[s][y] = pd.concat([TimeSeries[s][y], BESS_OUT, BESS_IN, LL, CURTAIL] + grid_flows, axis=1)
+                    flow_header += ['Battery Discharge','Battery Charge','Lost Load','Curtailment'] + grid_flow_headers
+                    added_columns = 4 + len(grid_flows)
+                    scenario_header += ['Scenario ' + str(s)] * added_columns
+                    component_header += [''] * added_columns
+                    unit_header += ['Wh'] * added_columns
                 if instance.Grid_Connection.value == 0:
                     TimeSeries[s][y] = pd.concat([TimeSeries[s][y], BESS_OUT, BESS_IN, LL, CURTAIL], axis=1) 
                     scenario_header  += ['Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s)]
@@ -218,11 +236,17 @@ def TimeSeries(instance):
 
             if instance.Model_Components.value == 2: 
                 if instance.Grid_Connection.value == 1:
-                    TimeSeries[s][y] = pd.concat([TimeSeries[s][y], LL, CURTAIL, EL_FROM_GRID, EL_TO_GRID], axis=1) 
-                    scenario_header  += ['Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s),'Scenario ' + str(s)]
-                    flow_header      += ['Lost Load','Curtailment','Electricity from grid','Electricity to grid'] 
-                    component_header += ['','','','']
-                    unit_header      += ['Wh','Wh','Wh','Wh']
+                    grid_flows = [EL_FROM_GRID]
+                    grid_flow_headers = ['Electricity from grid']
+                    if instance.Grid_Connection_Type.value == 0:
+                        grid_flows.append(EL_TO_GRID)
+                        grid_flow_headers.append('Electricity to grid')
+                    TimeSeries[s][y] = pd.concat([TimeSeries[s][y], LL, CURTAIL] + grid_flows, axis=1)
+                    flow_header += ['Lost Load','Curtailment'] + grid_flow_headers
+                    added_columns = 2 + len(grid_flows)
+                    scenario_header += ['Scenario ' + str(s)] * added_columns
+                    component_header += [''] * added_columns
+                    unit_header += ['Wh'] * added_columns
                 if instance.Grid_Connection.value == 0:
                     TimeSeries[s][y] = pd.concat([TimeSeries[s][y], LL, CURTAIL], axis=1) 
                     scenario_header  += ['Scenario ' + str(s),'Scenario ' + str(s)]
@@ -248,8 +272,47 @@ def TimeSeries(instance):
                     scenario_header  += ['Scenario ' + str(s)]
                     flow_header      += ['CO2 emission']
                     component_header += [Fuel_Names[g]]
-                    unit_header      += ['kg']            
-                
+                    unit_header      += ['kg']
+
+            if instance.Fuel_Cell_Connection.value == 1 and instance.Fuel_Cell_Types.value > 0:
+                for fc in range(1, instance.Fuel_Cell_Types.value + 1):
+                    FC = pd.DataFrame([Fuel_Cell_Energy_Production[(s,y,fc,t)] for t in range(1,P+1)])
+                    TimeSeries[s][y] = pd.concat([TimeSeries[s][y], FC], axis=1)
+                    scenario_header  += ['Scenario ' + str(s)]
+                    flow_header      += ['Fuel cell production']
+                    component_header += [Fuel_Cell_Names[fc]]
+                    unit_header      += ['Wh']
+                fc_fuel = {}                                                                     # biogas use per fuel cell type and hour [m3 biogas]
+                for fc in range(1, instance.Fuel_Cell_Types.value + 1):
+                    fc_fuel[fc] = [Fuel_Cell_Energy_Production[(s,y,fc,t)]/Fuel_Cell_Fuel_LHV[fc]/Fuel_Cell_Efficiency[fc] for t in range(1,P+1)]
+                    if fuel_cell_uc:                                                             # add the biogas burned heating up started modules
+                        start_gas = (instance.Fuel_Cell_Startup_Fuel[fc] * instance.Fuel_Cell_Nominal_Capacity_milp[fc]
+                                     / (Fuel_Cell_Fuel_LHV[fc] * Fuel_Cell_Efficiency[fc]))     # m3 biogas per module-start
+                        fc_fuel[fc] = [fc_fuel[fc][t-1] + Fuel_Cell_Startup_Units_v[(s,y,fc,t)] * start_gas for t in range(1,P+1)]
+                    FC_FUEL = pd.DataFrame(fc_fuel[fc])
+                    TimeSeries[s][y] = pd.concat([TimeSeries[s][y], FC_FUEL], axis=1)
+                    scenario_header  += ['Scenario ' + str(s)]
+                    flow_header      += ['Fuel consumption']
+                    component_header += [Fuel_Cell_Fuel_Names[fc]]
+                    unit_header      += ['m3 biogas']
+                for fc in range(1, instance.Fuel_Cell_Types.value + 1):
+                    FC_CO2 = pd.DataFrame([fc_fuel[fc][t-1]*Fuel_Cell_FUEL_unit_CO2_emission[fc] for t in range(1,P+1)])
+                    TimeSeries[s][y] = pd.concat([TimeSeries[s][y], FC_CO2], axis=1)
+                    scenario_header  += ['Scenario ' + str(s)]
+                    flow_header      += ['CO2 emission']
+                    component_header += [Fuel_Cell_Fuel_Names[fc]]
+                    unit_header      += ['kg']
+
+                if fuel_cell_uc:
+                    for fc in range(1, instance.Fuel_Cell_Types.value + 1):
+                        FC_ON = pd.DataFrame([Fuel_Cell_Online_Units_v[(s,y,fc,t)] for t in range(1,P+1)])
+                        FC_SU = pd.DataFrame([Fuel_Cell_Startup_Units_v[(s,y,fc,t)] for t in range(1,P+1)])
+                        TimeSeries[s][y] = pd.concat([TimeSeries[s][y], FC_ON, FC_SU], axis=1)
+                        scenario_header  += ['Scenario ' + str(s), 'Scenario ' + str(s)]
+                        flow_header      += ['Fuel cell modules online', 'Fuel cell module-starts']
+                        component_header += [Fuel_Cell_Names[fc], Fuel_Cell_Names[fc]]
+                        unit_header      += ['modules', 'modules']
+
             TimeSeries[s][y].columns = pd.MultiIndex.from_arrays([scenario_header, flow_header, component_header, unit_header], names=['','Flow','Component','Unit'])
             date                     = str(start_year+y-1)+'/'+str(start_month)+'/'+str(start_day)+' '+str(start_hour)+':'+str(start_minute)
             TimeSeries[s][y].index   = pd.date_range(start=date, periods=P, freq='H')
@@ -273,7 +336,29 @@ def EnergySystemCost(instance, Optimization_Goal):
     RES_Names = instance.RES_Names.extract_values()
     Generator_Names = instance.Generator_Names.extract_values()
     Fuel_Names = instance.Fuel_Names.extract_values()
+    Fuel_Cell_Names = instance.Fuel_Cell_Names.extract_values()
+    Fuel_Cell_Types = int(instance.Fuel_Cell_Types.extract_values()[None]) if instance.Fuel_Cell_Connection.value == 1 else 0
+    Fuel_Cell_Nominal_Capacity = instance.Fuel_Cell_Nominal_Capacity.get_values()
+    Fuel_Cell_Nominal_Capacity_milp = instance.Fuel_Cell_Nominal_Capacity_milp.extract_values()
+    Fuel_Cell_capacity = instance.Fuel_Cell_capacity.extract_values()
+    Fuel_Cell_Specific_Investment_Cost = instance.Fuel_Cell_Specific_Investment_Cost.extract_values()
+    Fuel_Cell_Specific_OM_Cost = instance.Fuel_Cell_Specific_OM_Cost.extract_values()
+    Fuel_Cell_Units = instance.Fuel_Cell_Units.get_values()
+    Fuel_Cell_Total_Fuel_Cost_Act = instance.Fuel_Cell_Total_Fuel_Cost_Act.get_values()
+    Fuel_Cell_Total_Fuel_Cost_NonAct = instance.Fuel_Cell_Total_Fuel_Cost_NonAct.get_values()
     Discount_Rate = instance.Discount_Rate.value
+    if Fuel_Cell_Types > 0:
+        Fuel_Cell_Fuel_Names          = instance.Fuel_Cell_Fuel_Names.extract_values()
+        Fuel_Cell_Energy_Production_v = instance.Fuel_Cell_Energy_Production.get_values()
+        Fuel_Cell_Fuel_LHV_v          = instance.Fuel_Cell_Fuel_LHV.extract_values()
+        Fuel_Cell_Efficiency_v        = instance.Fuel_Cell_Efficiency.extract_values()
+        Fuel_Cell_FUEL_unit_CO2_v     = instance.Fuel_Cell_FUEL_unit_CO2_emission.extract_values()
+        # Price and LHV are both per m3 of raw biogas, so the price is used directly, as in Total_Fuel_Cell_Fuel_Cost_Act.
+        Fuel_Cell_fuel_price0_v       = instance.Fuel_Cell_Fuel_Specific_Start_Cost.extract_values()
+        Fuel_Cell_cost_rate_v         = instance.Fuel_Cell_Fuel_Specific_Cost_Rate.extract_values()
+    fuel_cell_uc = (instance.Fuel_Cell_Unit_Commitment.value == 1 and instance.MILP_Formulation.value == 1)   # True with SOFC unit commitment (MILP only)
+    if fuel_cell_uc:
+        Fuel_Cell_Startup_Units_v = instance.Fuel_Cell_Startup_Units.get_values()
 
     upgrade_years_list = [1 for i in range(ST)]
     s_dur = instance.Step_Duration.value
@@ -392,6 +477,37 @@ def EnergySystemCost(instance, Optimization_Goal):
          gen_inv_tot.columns = ['Total']
          if ST != 1:
             Generator_Investment_Cost = pd.concat([Generator_Investment_Cost, gen_inv_tot],axis=1)
+
+     "Fuel cell"
+     Fuel_Cell_Investment_Cost = pd.DataFrame()
+     if Fuel_Cell_Types > 0:
+         for fc in range(1, Fuel_Cell_Types+1):
+            installed_capacity = Fuel_Cell_Units[1,fc]*Fuel_Cell_Nominal_Capacity_milp[fc]
+            if instance.Greenfield_Investment.value:
+                fc_inv = installed_capacity*Fuel_Cell_Specific_Investment_Cost[fc]
+            else:
+                fc_inv = (installed_capacity-Fuel_Cell_capacity[fc])*Fuel_Cell_Specific_Investment_Cost[fc]
+            fuel_cell_inv = pd.DataFrame(['Investment cost', Fuel_Cell_Names[fc], '-', 'kUSD', fc_inv/1e3]).T.set_index([0,1,2,3])
+            if ST == 1:
+                fuel_cell_inv.columns = ['Total']
+            else:
+                fuel_cell_inv.columns = ['Step 1']
+            fuel_cell_inv.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+            Fuel_Cell_Investment_Cost = pd.concat([Fuel_Cell_Investment_Cost, fuel_cell_inv], axis=1).fillna(0)
+            for (y,st) in tup_list:
+                fc_inv = ((Fuel_Cell_Units[st,fc]-Fuel_Cell_Units[st-1,fc])*Fuel_Cell_Nominal_Capacity_milp[fc]*Fuel_Cell_Specific_Investment_Cost[fc])/((1+Discount_Rate)**(y-1))
+                fuel_cell_inv = pd.DataFrame(['Investment cost', Fuel_Cell_Names[fc], '-', 'kUSD', fc_inv/1e3]).T.set_index([0,1,2,3])
+                if ST == 1:
+                    fuel_cell_inv.columns = ['Total']
+                else:
+                    fuel_cell_inv.columns = ['Step '+str(st)]
+                fuel_cell_inv.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+                Fuel_Cell_Investment_Cost = pd.concat([Fuel_Cell_Investment_Cost, fuel_cell_inv], axis=1).fillna(0)
+         Fuel_Cell_Investment_Cost = Fuel_Cell_Investment_Cost.groupby(level=[0], axis=1, sort=False).sum()
+         fuel_cell_inv_tot = Fuel_Cell_Investment_Cost.sum(1).to_frame()
+         fuel_cell_inv_tot.columns = ['Total']
+         if ST != 1:
+            Fuel_Cell_Investment_Cost = pd.concat([Fuel_Cell_Investment_Cost, fuel_cell_inv_tot],axis=1)
         
     else:
         
@@ -484,6 +600,37 @@ def EnergySystemCost(instance, Optimization_Goal):
          if ST != 1:
             Generator_Investment_Cost = pd.concat([Generator_Investment_Cost, gen_inv_tot],axis=1)
 
+     "Fuel cell"
+     Fuel_Cell_Investment_Cost = pd.DataFrame()
+     if Fuel_Cell_Types > 0:
+         for fc in range(1, Fuel_Cell_Types+1):
+            installed_capacity = Fuel_Cell_Nominal_Capacity[1,fc]
+            if instance.Greenfield_Investment.value:
+                fc_inv = installed_capacity*Fuel_Cell_Specific_Investment_Cost[fc]
+            else:
+                fc_inv = (installed_capacity-Fuel_Cell_capacity[fc])*Fuel_Cell_Specific_Investment_Cost[fc]
+            fuel_cell_inv = pd.DataFrame(['Investment cost', Fuel_Cell_Names[fc], '-', 'kUSD', fc_inv/1e3]).T.set_index([0,1,2,3])
+            if ST == 1:
+                fuel_cell_inv.columns = ['Total']
+            else:
+                fuel_cell_inv.columns = ['Step 1']
+            fuel_cell_inv.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+            Fuel_Cell_Investment_Cost = pd.concat([Fuel_Cell_Investment_Cost, fuel_cell_inv], axis=1).fillna(0)
+            for (y,st) in tup_list:
+                fc_inv = ((Fuel_Cell_Nominal_Capacity[st,fc]-Fuel_Cell_Nominal_Capacity[st-1,fc])*Fuel_Cell_Specific_Investment_Cost[fc])/((1+Discount_Rate)**(y-1))
+                fuel_cell_inv = pd.DataFrame(['Investment cost', Fuel_Cell_Names[fc], '-', 'kUSD', fc_inv/1e3]).T.set_index([0,1,2,3])
+                if ST == 1:
+                    fuel_cell_inv.columns = ['Total']
+                else:
+                    fuel_cell_inv.columns = ['Step '+str(st)]
+                fuel_cell_inv.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+                Fuel_Cell_Investment_Cost = pd.concat([Fuel_Cell_Investment_Cost, fuel_cell_inv], axis=1).fillna(0)
+         Fuel_Cell_Investment_Cost = Fuel_Cell_Investment_Cost.groupby(level=[0], axis=1, sort=False).sum()
+         fuel_cell_inv_tot = Fuel_Cell_Investment_Cost.sum(1).to_frame()
+         fuel_cell_inv_tot.columns = ['Total']
+         if ST != 1:
+            Fuel_Cell_Investment_Cost = pd.concat([Fuel_Cell_Investment_Cost, fuel_cell_inv_tot],axis=1)
+
     "National Grid"
     if instance.Grid_Connection.value == 1:
         Grid_Connection_Specific_Cost = instance.Grid_Connection_Cost.extract_values()  
@@ -564,6 +711,81 @@ def EnergySystemCost(instance, Optimization_Goal):
             Generator_Fixed_Cost = pd.concat([Generator_Fixed_Cost, gen_fc], axis=1).fillna(0)
         Generator_Fixed_Cost = Generator_Fixed_Cost.groupby(level=[0], axis=1, sort=False).sum()
 
+    "Fuel cell"
+    Fuel_Cell_Fixed_Cost = pd.DataFrame()
+    if Fuel_Cell_Types > 0:
+        for fc in range(1, Fuel_Cell_Types+1):
+            fc_fc = 0
+            for (y,st) in yu_tuples_list:
+                if instance.MILP_Formulation.value:
+                   fc_fc += Fuel_Cell_Units[st,fc]*Fuel_Cell_Nominal_Capacity_milp[fc]*Fuel_Cell_Specific_Investment_Cost[fc]*Fuel_Cell_Specific_OM_Cost[fc]/((1+Discount_Rate)**(y))
+                else:
+                   fc_fc += Fuel_Cell_Nominal_Capacity[st,fc]*Fuel_Cell_Specific_Investment_Cost[fc]*Fuel_Cell_Specific_OM_Cost[fc]/((1+Discount_Rate)**(y))
+            fuel_cell_fc = pd.DataFrame(['Fixed cost', Fuel_Cell_Names[fc], '-', 'kUSD', fc_fc/1e3]).T.set_index([0,1,2,3])
+            fuel_cell_fc.columns = ['Total']
+            fuel_cell_fc.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+            Fuel_Cell_Fixed_Cost = pd.concat([Fuel_Cell_Fixed_Cost, fuel_cell_fc], axis=1).fillna(0)
+        Fuel_Cell_Fixed_Cost = Fuel_Cell_Fixed_Cost.groupby(level=[0], axis=1, sort=False).sum()
+
+    "Fuel cell fuel cost and emissions"
+    Fuel_Cell_Fuel_Cost = pd.DataFrame()
+    CO2_fuel_cell = pd.DataFrame()
+    if Fuel_Cell_Types > 0:
+        for fc in range(1, Fuel_Cell_Types+1):
+            for s in range(1, S+1):
+                # production biogas cost = total SOFC fuel cost minus the discounted start-up portion
+                su_portion = 0.0
+                if fuel_cell_uc:
+                    deg = instance.Fuel_Cell_Start_Cost[fc]
+                    suh = instance.Fuel_Cell_Startup_Fuel[fc]
+                    for y in range(1, Y+1):
+                        fp  = Fuel_Cell_fuel_price0_v[fc] * (1 + Fuel_Cell_cost_rate_v[fc])**(y-1)
+                        gas = suh * Fuel_Cell_Nominal_Capacity_milp[fc] * fp / (Fuel_Cell_Fuel_LHV_v[fc] * Fuel_Cell_Efficiency_v[fc])
+                        su_y = sum(Fuel_Cell_Startup_Units_v[(s, y, fc, t)] for t in range(1, P+1))
+                        su_portion += su_y * (gas + deg) / ((1 + Discount_Rate)**y)
+                fuel_only = Fuel_Cell_Total_Fuel_Cost_Act[s, fc] - su_portion
+                fc_row = pd.DataFrame(['Fuel cost', Fuel_Cell_Fuel_Names[fc], s, 'kUSD', fuel_only/1e3]).T.set_index([0,1,2,3])
+                fc_row.columns = ['Total']
+                fc_row.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+                Fuel_Cell_Fuel_Cost = pd.concat([Fuel_Cell_Fuel_Cost, fc_row], axis=0)
+                # CO2 from the SOFC fuel (usually 0 for biogas: Fuel_Cell_FUEL_unit_CO2_emission = 0)
+                m3 = sum(Fuel_Cell_Energy_Production_v[(s, y, fc, t)] for y in range(1, Y+1) for t in range(1, P+1)) \
+                     / (Fuel_Cell_Fuel_LHV_v[fc] * Fuel_Cell_Efficiency_v[fc])                       # m3 biogas for dispatch
+                if fuel_cell_uc:                                                                  # plus m3 biogas burned heating up started modules
+                    m3 += (sum(Fuel_Cell_Startup_Units_v[(s, y, fc, t)] for y in range(1, Y+1) for t in range(1, P+1))
+                           * instance.Fuel_Cell_Startup_Fuel[fc] * Fuel_Cell_Nominal_Capacity_milp[fc]
+                           / (Fuel_Cell_Fuel_LHV_v[fc] * Fuel_Cell_Efficiency_v[fc]))
+                co2_row = pd.DataFrame(['Fuel cell CO2 emission', Fuel_Cell_Fuel_Names[fc], s, 'ton',
+                                       m3 * Fuel_Cell_FUEL_unit_CO2_v[fc] / 1e3]).T.set_index([0,1,2,3])
+                co2_row.columns = ['Total']
+                co2_row.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+                CO2_fuel_cell = pd.concat([CO2_fuel_cell, co2_row], axis=0)
+
+    "Fuel cell start-up (unit commitment)"
+    Fuel_Cell_Startup_Cost = pd.DataFrame()
+    if fuel_cell_uc:
+        for fc in range(1, Fuel_Cell_Types+1):
+            fuel_price0 = instance.Fuel_Cell_Fuel_Specific_Start_Cost[fc]
+            rate        = instance.Fuel_Cell_Fuel_Specific_Cost_Rate[fc]
+            deg_cost    = instance.Fuel_Cell_Start_Cost[fc]
+            su_fuel_h   = instance.Fuel_Cell_Startup_Fuel[fc]
+            starts_tot = 0.0
+            su_cost_disc = 0.0
+            for sc in range(1, S+1):
+                for y in range(1, Y+1):
+                    fp  = fuel_price0 * (1 + rate)**(y-1)
+                    gas = su_fuel_h * Fuel_Cell_Nominal_Capacity_milp[fc] * fp / (Fuel_Cell_Fuel_LHV_v[fc] * Fuel_Cell_Efficiency_v[fc])
+                    su_y = sum(Fuel_Cell_Startup_Units_v[(sc, y, fc, t)] for t in range(1, P+1))
+                    starts_tot   += su_y
+                    su_cost_disc += su_y * (gas + deg_cost) / ((1 + Discount_Rate)**y)
+            su_row = pd.DataFrame(['Start-up cost', Fuel_Cell_Names[fc], '-', 'kUSD', su_cost_disc/1e3]).T.set_index([0,1,2,3])
+            su_row.columns = ['Total']
+            su_row.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+            starts_row = pd.DataFrame(['Module-starts (lifetime)', Fuel_Cell_Names[fc], '-', 'count', round(starts_tot, 1)]).T.set_index([0,1,2,3])
+            starts_row.columns = ['Total']
+            starts_row.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
+            Fuel_Cell_Startup_Cost = pd.concat([Fuel_Cell_Startup_Cost, su_row, starts_row], axis=0)
+
     "National Grid"
     if instance.Grid_Connection.value == 1:
         Grid_OM_Cost = (instance.Grid_Connection_Cost.value * instance.Grid_Connection.value * instance.Grid_Distance.value)* instance.Grid_Maintenance_Cost.value   
@@ -581,7 +803,7 @@ def EnergySystemCost(instance, Optimization_Goal):
         Grid_Fixed_Cost = Grid_Fixed_Cost.groupby(level=[0], axis=1, sort=False).sum()
         
     "Total"
-    if instance.Optimization_Goal.value == 0:
+    if instance.Optimization_Goal.value == 1:
         if instance.Grid_Connection.value == 1:
             Fixed_Costs_Act = pd.DataFrame(['Total fixed O&M cost', 'System', '-', 'kUSD', (instance.Operation_Maintenance_Cost_Act.value + Grid_Fixed_Cost.iloc[0]['Total']*1000)/1e3]).T.set_index([0,1,2,3])
         if instance.Grid_Connection.value == 0:
@@ -597,23 +819,42 @@ def EnergySystemCost(instance, Optimization_Goal):
     "Grid electricity cost and revenue"  
     if instance.Grid_Connection.value == 1:
         Grid_El_Cost = pd.DataFrame()
-        Grid_El_Rev = pd.DataFrame()
+        if instance.Grid_Connection_Type.value == 0:
+            Grid_El_Rev = pd.DataFrame()
         for s in range(1,S+1):
-            Grid_Cost = pd.DataFrame(['Grid electricity cost', "National Grid", s , 'kUSD', instance.Total_Electricity_Cost_Act.get_values()[s]/1e3]).T
-            Grid_Rev = pd.DataFrame(['Grid electricity revenue', "National Grid", s , 'kUSD', instance.Total_Revenues_Act.get_values()[s]/1e3]).T
+            if instance.Optimization_Goal.value == 1:
+                grid_cost_value = instance.Total_Electricity_Cost_Act.get_values()[s]
+                grid_cost_label = 'Grid electricity cost'
+            else:
+                grid_cost_value = instance.Total_Electricity_Cost_NonAct.get_values()[s]
+                grid_cost_label = 'Grid electricity cost (Not Actualized)'
+            Grid_Cost = pd.DataFrame([grid_cost_label, "National Grid", s, 'kUSD', grid_cost_value/1e3]).T
             Grid_El_Cost = pd.concat([Grid_El_Cost, Grid_Cost], axis=0)
-            Grid_El_Rev = pd.concat([Grid_El_Rev, Grid_Rev], axis=0)
+            if instance.Grid_Connection_Type.value == 0:
+                if instance.Optimization_Goal.value == 1:
+                    grid_revenue_value = instance.Total_Revenues_Act.get_values()[s]
+                    grid_revenue_label = 'Grid electricity revenue'
+                else:
+                    grid_revenue_value = instance.Total_Revenues_NonAct.get_values()[s]
+                    grid_revenue_label = 'Grid electricity revenue (Not Actualized)'
+                Grid_Rev = pd.DataFrame([grid_revenue_label, "National Grid", s, 'kUSD', grid_revenue_value/1e3]).T
+                Grid_El_Rev = pd.concat([Grid_El_Rev, Grid_Rev], axis=0)
         Grid_El_Cost = Grid_El_Cost.set_index([0,1,2,3])
-        Grid_El_Rev = Grid_El_Rev.set_index([0,1,2,3])
         Grid_El_Cost.columns = ['Total']
-        Grid_El_Rev.columns = ['Total']    
+        if instance.Grid_Connection_Type.value == 0:
+            Grid_El_Rev = Grid_El_Rev.set_index([0,1,2,3])
+            Grid_El_Rev.columns = ['Total']
     
     "Total"
     Variable_Costs_Act = pd.DataFrame()
     for s in range(1,S+1):
         if instance.Grid_Connection.value == 1:
+            electricity_revenue = (
+                instance.Total_Revenues_Act.get_values()[s]
+                if instance.Grid_Connection_Type.value == 0 else 0
+            )
             Variable_Cost = pd.DataFrame(['Total variable O&M cost', 'System', s, 'kUSD', (instance.Total_Scenario_Variable_Cost_Act.get_values()[s] - instance.Operation_Maintenance_Cost_Act.value +
-                                          Grid_El_Rev.iloc[0]['Total']*1000)/1e3]).T
+                                          electricity_revenue)/1e3]).T
         if instance.Grid_Connection.value == 0:
             Variable_Cost = pd.DataFrame(['Total variable O&M cost', 'System', s, 'kUSD', (instance.Total_Scenario_Variable_Cost_Act.get_values()[s] - instance.Operation_Maintenance_Cost_Act.value)/1e3]).T
         Variable_Costs_Act = pd.concat([Variable_Costs_Act, Variable_Cost], axis=0)
@@ -628,8 +869,13 @@ def EnergySystemCost(instance, Optimization_Goal):
             BESS_Replacement_Cost = pd.concat([BESS_Replacement_Cost, BESS_Rep], axis=0)
         BESS_Replacement_Cost = BESS_Replacement_Cost.set_index([0,1,2,3])
         BESS_Replacement_Cost.columns = ['Total']
+    # SOFC stack replacement
+    fuel_cell_replacement = Fuel_Cell_Types > 0
+    if fuel_cell_replacement:
+        Fuel_Cell_Replacement_Cost = pd.DataFrame(['Replacement cost', 'SOFC stack', '-', 'kUSD', instance.FC_Replacement_Cost_Act.value/1e3]).T.set_index([0,1,2,3])
+        Fuel_Cell_Replacement_Cost.columns = ['Total']
 
-    "Fuel cost" 
+    "Fuel cost"
     if instance.Model_Components.value == 0 or instance.Model_Components.value == 2:
         Fuel_Cost = pd.DataFrame()
         for g in range(1,G+1):   
@@ -638,9 +884,17 @@ def EnergySystemCost(instance, Optimization_Goal):
                 Fuel_Cost = pd.concat([Fuel_Cost, fc], axis=0)
         Fuel_Cost = Fuel_Cost.set_index([0,1,2,3])
         Fuel_Cost.columns = ['Total']
+#    if Fuel_Cell_Types > 0:
+#        Fuel_Cell_Fuel_Cost = pd.DataFrame()
+#        for s in range(1,S+1):
+#            fc_total = sum(Fuel_Cell_Total_Fuel_Cost_Act[s,fc] for fc in range(1, Fuel_Cell_Types+1))
+#            fc_cost = pd.DataFrame(['Fuel cost', 'Fuel cell', s, 'kUSD', fc_total/1e3]).T
+#            Fuel_Cell_Fuel_Cost = pd.concat([Fuel_Cell_Fuel_Cost, fc_cost], axis=0)
+#        Fuel_Cell_Fuel_Cost = Fuel_Cell_Fuel_Cost.set_index([0,1,2,3])
+#        Fuel_Cell_Fuel_Cost.columns = ['Total']
     
     "Lost load cost"
-    if instance.Optimization_Goal.value == 0:
+    if instance.Optimization_Goal.value == 1:
         LostLoad_Cost = pd.DataFrame()        
         for s in range(1,S+1):
             LostLoad = pd.DataFrame(['Lost load cost', 'System', s, 'kUSD', instance.Scenario_Lost_Load_Cost_Act.get_values()[s]/1e3]).T
@@ -698,7 +952,7 @@ def EnergySystemCost(instance, Optimization_Goal):
         CO2_grid = CO2_grid.set_index([0,1,2,3])
         CO2_grid.columns = ['Total']   
      #%% Net present cost
-    if instance.Optimization_Goal.value == 0:              
+    if instance.Optimization_Goal.value == 1:
         if instance.Grid_Connection.value == 1:
             Net_Present_Cost = pd.DataFrame(['Weighted Net present cost', 'System', '-', 'kUSD', (instance.ObjectiveFuntion.expr() + Grid_Investment + Grid_Fixed_Cost.iloc[0]['Total']*1000)/1e3]).T.set_index([0,1,2,3])
         if instance.Grid_Connection.value == 0:
@@ -728,16 +982,16 @@ def EnergySystemCost(instance, Optimization_Goal):
         LCOE_scenarios.columns = ['Total']
         
         Net_Present_Demand = sum(Electric_Demand.iloc[i-1,0]/(1+Discount_Rate)**i for i in range(1,(Y+1)))    #[Wh]
-        if instance.Grid_Connection.value == 1:
+        if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type.value == 0:
             LCOE = pd.DataFrame([(Net_Present_Cost.iloc[0,0] + Grid_El_Rev.iloc[0]['Total']*1000/1e3)/Net_Present_Demand])*1e6    #[USD/KWh]
-        if instance.Grid_Connection.value == 0:
+        if instance.Grid_Connection.value == 0 or instance.Grid_Connection_Type.value == 1:
             LCOE = pd.DataFrame([(Net_Present_Cost.iloc[0,0])/Net_Present_Demand])*1e6    #[USD/KWh]
         LCOE.index = pd.MultiIndex.from_arrays([['Levelized Cost of Energy '],['System'],['-'],['USD/kWh']])
         LCOE.index.names = ['Cost item', 'Component', 'Scenario', 'Unit']
         LCOE.columns = ['Total']
 
     # Total Variable Cost                                
-    elif instance.Optimization_Goal.value == 1:
+    elif instance.Optimization_Goal.value == 0:
         if instance.Grid_Connection.value == 1:
             Total_Variable_Cost = pd.DataFrame(['Total Variable Cost (Not Actualized)', 'System', '-', 'kUSD', (instance.ObjectiveFuntion.expr() + Grid_Fixed_Cost.iloc[0]['Total']*1000)/1e3]).T.set_index([0,1,2,3])
         if instance.Grid_Connection.value == 0:
@@ -747,7 +1001,7 @@ def EnergySystemCost(instance, Optimization_Goal):
         TVC = pd.DataFrame()
         for s in range (1,S+1):
             if instance.Grid_Connection.value == 1:
-                Total_Variable_Cost_sc = pd.DataFrame(['Total Variable Cost (Not Actualized)', 'System',s, 'kUSD', (instance.STotal_Scenario_Variable_Cost_NonAct.get_values()[s] + Grid_Fixed_Cost.iloc[0]['Total']*1000)/1e3]).T
+                Total_Variable_Cost_sc = pd.DataFrame(['Total Variable Cost (Not Actualized)', 'System',s, 'kUSD', (instance.Total_Scenario_Variable_Cost_NonAct.get_values()[s] + Grid_Fixed_Cost.iloc[0]['Total']*1000)/1e3]).T
             if instance.Grid_Connection.value == 0:
                 Total_Variable_Cost_sc = pd.DataFrame(['Total Variable Cost (Not Actualized)', 'System',s, 'kUSD', (instance.Total_Scenario_Variable_Cost_NonAct.get_values()[s])/1e3]).T
             TVC = pd.concat([TVC,Total_Variable_Cost_sc], axis=0)
@@ -756,9 +1010,9 @@ def EnergySystemCost(instance, Optimization_Goal):
 
     #%% Concatenating
     # Determine the base costs columns based on the optimization goal
-    if instance.Optimization_Goal.value == 0:
+    if instance.Optimization_Goal.value == 1:
         base_columns = [Net_Present_Cost, NPC, Total_Investment_Cost, Fixed_Costs_Act, Variable_Costs_Act, LCOE, LCOE_scenarios, Salvage_Value]
-    elif instance.Optimization_Goal.value == 1:
+    elif instance.Optimization_Goal.value == 0:
         base_columns = [Total_Variable_Cost, TVC, Fixed_Costs_NonAct]
 
     res_columns = [RES_Investment_Cost, RES_Fixed_Cost, RES_emission]
@@ -778,8 +1032,17 @@ def EnergySystemCost(instance, Optimization_Goal):
     if instance.Model_Components.value in [0, 2]:
         gen_columns = [Generator_Investment_Cost, Generator_Fixed_Cost, GEN_emission, Fuel_Cost, CO2_fuel]
         columns += gen_columns
+    if Fuel_Cell_Types > 0:
+        fuel_cell_columns = [Fuel_Cell_Investment_Cost, Fuel_Cell_Fixed_Cost, Fuel_Cell_Fuel_Cost, CO2_fuel_cell]
+        if fuel_cell_uc and not Fuel_Cell_Startup_Cost.empty:
+            fuel_cell_columns.append(Fuel_Cell_Startup_Cost)
+        if fuel_cell_replacement:
+            fuel_cell_columns.append(Fuel_Cell_Replacement_Cost)
+        columns += fuel_cell_columns
     if instance.Grid_Connection.value == 1:
-        grid_columns = [Grid_Investment_Cost, Grid_Fixed_Cost, Grid_El_Cost, Grid_El_Rev, CO2_grid]
+        grid_columns = [Grid_Investment_Cost, Grid_Fixed_Cost, Grid_El_Cost, CO2_grid]
+        if instance.Grid_Connection_Type.value == 0:
+            grid_columns.append(Grid_El_Rev)
         columns += grid_columns
 
     # Concatenate and round all numeric values to 4 decimals
@@ -803,6 +1066,14 @@ def EnergySystemSize(instance):
     RES_Names = instance.RES_Names.extract_values()
     Generator_Names = instance.Generator_Names.extract_values()
     Fuel_Names = instance.Fuel_Names.extract_values()
+    Fuel_Cell_Names = instance.Fuel_Cell_Names.extract_values()
+    Fuel_Cell_Types = int(instance.Fuel_Cell_Types.extract_values()[None]) if instance.Fuel_Cell_Connection.value == 1 else 0
+    Fuel_Cell_Nominal_Capacity_milp = instance.Fuel_Cell_Nominal_Capacity_milp.extract_values()
+    Fuel_Cell_capacity = instance.Fuel_Cell_capacity.extract_values()
+    Fuel_Cell_Specific_Investment_Cost = instance.Fuel_Cell_Specific_Investment_Cost.extract_values()
+    Fuel_Cell_Specific_OM_Cost = instance.Fuel_Cell_Specific_OM_Cost.extract_values()
+    Fuel_Cell_Nominal_Capacity = instance.Fuel_Cell_Nominal_Capacity.get_values()
+    Fuel_Cell_Units = instance.Fuel_Cell_Units.get_values()
     
     upgrade_years_list = [1 for i in range(ST)]
     s_dur = instance.Step_Duration.value
@@ -915,7 +1186,31 @@ def EnergySystemSize(instance):
          gen_size_tot.columns = ['Total']
          if ST != 1:
             Generator_Size = pd.concat([Generator_Size, gen_size_tot],axis=1)
-         
+
+     "Fuel cell"
+     Fuel_Cell_Size = pd.DataFrame()
+     if Fuel_Cell_Types > 0:
+         for fc in range(1, Fuel_Cell_Types+1):
+             fc_size = pd.DataFrame([Fuel_Cell_Names[fc], '-', Fuel_Cell_Units[1,fc]]).T.set_index([0,1])
+             if ST == 1:
+                 fc_size.columns = ['Total']
+             else:
+                 fc_size.columns = ['Step 1']
+             fc_size.index.names = ['Component', 'Unit']
+             Fuel_Cell_Size = pd.concat([Fuel_Cell_Size, fc_size], axis=1).fillna(0)
+             for (y,st) in tup_list:
+                 fc_size = pd.DataFrame([Fuel_Cell_Names[fc], '-', (Fuel_Cell_Units[st,fc]-Fuel_Cell_Units[st-1,fc])]).T.set_index([0,1])
+                 if ST == 1:
+                     fc_size.columns = ['Total']
+                 else:
+                     fc_size.columns = ['Step '+str(st)]
+                 fc_size.index.names = ['Component', 'Unit']
+                 Fuel_Cell_Size = pd.concat([Fuel_Cell_Size, fc_size], axis=1).fillna(0)
+         Fuel_Cell_Size = Fuel_Cell_Size.groupby(level=[0], axis=1, sort=False).sum()
+         fc_size_tot = Fuel_Cell_Size.sum(1).to_frame()
+         fc_size_tot.columns = ['Total']
+         if ST != 1:
+             Fuel_Cell_Size = pd.concat([Fuel_Cell_Size, fc_size_tot],axis=1)
     else:
         
      "Renewable Sources"   
@@ -995,18 +1290,48 @@ def EnergySystemSize(instance):
          gen_size_tot.columns = ['Total']
          if ST != 1:
             Generator_Size = pd.concat([Generator_Size, gen_size_tot],axis=1)
+     "Fuel Cell"
+     Fuel_Cell_Size = pd.DataFrame()
+     if Fuel_Cell_Types > 0:
+            for fc in range(1, Fuel_Cell_Types+1):
+                fc_size = pd.DataFrame([Fuel_Cell_Names[fc], 'kW', Fuel_Cell_Nominal_Capacity[1,fc]/1e3]).T.set_index([0,1])
+                if ST == 1:
+                    fc_size.columns = ['Total']
+                else:
+                    fc_size.columns = ['Step 1']
+                fc_size.index.names = ['Component', 'Unit']
+                Fuel_Cell_Size = pd.concat([Fuel_Cell_Size, fc_size], axis=1).fillna(0)
+                for (y,st) in tup_list:
+                    fc_size = pd.DataFrame([Fuel_Cell_Names[fc], 'kW', (Fuel_Cell_Nominal_Capacity[st,fc]-Fuel_Cell_Nominal_Capacity[st-1,fc])/1e3]).T.set_index([0,1])
+                    if ST == 1:
+                        fc_size.columns = ['Total']
+                    else:
+                        fc_size.columns = ['Step '+str(st)]
+                    fc_size.index.names = ['Component', 'Unit']
+                    Fuel_Cell_Size = pd.concat([Fuel_Cell_Size, fc_size], axis=1).fillna(0)
+        
+         
                
     #%% Concatenating
     if instance.Model_Components.value == 0:
-        SystemSize = pd.concat([round(RES_Size.astype(float),2),
-                                round(BESS_Size.astype(float),2),
-                                round(Generator_Size.astype(float),2)], axis=0).fillna('-')
+        sizes = [round(RES_Size.astype(float),2),
+                 round(BESS_Size.astype(float),2),
+                 round(Generator_Size.astype(float),2)]
+        if Fuel_Cell_Types > 0:
+            sizes.append(round(Fuel_Cell_Size.astype(float),2))
+        SystemSize = pd.concat(sizes, axis=0).fillna('-')
     if instance.Model_Components.value == 1:
-        SystemSize = pd.concat([round(RES_Size.astype(float),2),
-                                round(BESS_Size.astype(float),2)], axis=0).fillna('-')
+        sizes = [round(RES_Size.astype(float),2),
+                 round(BESS_Size.astype(float),2)]
+        if Fuel_Cell_Types > 0:
+            sizes.append(round(Fuel_Cell_Size.astype(float),2))
+        SystemSize = pd.concat(sizes, axis=0).fillna('-')
     if instance.Model_Components.value == 2:
-        SystemSize = pd.concat([round(RES_Size.astype(float),2),
-                                round(Generator_Size.astype(float),2)], axis=0).fillna('-')
+        sizes = [round(RES_Size.astype(float),2),
+                 round(Generator_Size.astype(float),2)]
+        if Fuel_Cell_Types > 0:
+            sizes.append(round(Fuel_Cell_Size.astype(float),2))
+        SystemSize = pd.concat(sizes, axis=0).fillna('-')
         
         
     if instance.Multiobjective_Optimization == 1:
@@ -1036,6 +1361,24 @@ def YearlyCosts(instance):
     RES_Names = instance.RES_Names.extract_values()
     Generator_Names = instance.Generator_Names.extract_values()
     Fuel_Names = instance.Fuel_Names.extract_values()
+    Fuel_Cell_Names = instance.Fuel_Cell_Names.extract_values()
+    Fuel_Cell_Types = int(instance.Fuel_Cell_Types.extract_values()[None]) if instance.Fuel_Cell_Connection.value == 1 else 0
+    Fuel_Cell_Nominal_Capacity = instance.Fuel_Cell_Nominal_Capacity.get_values()
+    Fuel_Cell_Nominal_Capacity_milp = instance.Fuel_Cell_Nominal_Capacity_milp.extract_values()
+    Fuel_Cell_capacity = instance.Fuel_Cell_capacity.extract_values()
+    Fuel_Cell_Specific_Investment_Cost = instance.Fuel_Cell_Specific_Investment_Cost.extract_values()
+    Fuel_Cell_Specific_OM_Cost = instance.Fuel_Cell_Specific_OM_Cost.extract_values()
+    Fuel_Cell_Units = instance.Fuel_Cell_Units.get_values()
+    Fuel_Cell_Yearly_Cost = pd.DataFrame()
+    if Fuel_Cell_Types > 0:
+        Fuel_Cell_Fuel_Names_yc  = instance.Fuel_Cell_Fuel_Names.extract_values()
+        Fuel_Cell_Energy_Prod_yc = instance.Fuel_Cell_Energy_Production.get_values()
+        Fuel_Cell_LHV_yc         = instance.Fuel_Cell_Fuel_LHV.extract_values()
+        Fuel_Cell_Eff_yc         = instance.Fuel_Cell_Efficiency.extract_values()
+        Fuel_Cell_price0_yc      = instance.Fuel_Cell_Fuel_Specific_Start_Cost.extract_values()
+        Fuel_Cell_rate_yc        = instance.Fuel_Cell_Fuel_Specific_Cost_Rate.extract_values()
+        fc_uc_yc = (instance.Fuel_Cell_Unit_Commitment.value == 1 and instance.MILP_Formulation.value == 1)
+        Fuel_Cell_Startup_yc = instance.Fuel_Cell_Startup_Units.get_values() if fc_uc_yc else None
 
     "Generating years-steps tuples list"
     steps = [i for i in range(1, ST+1)]
@@ -1051,9 +1394,31 @@ def YearlyCosts(instance):
         else:
             for i in range(len(years_steps_list)-1):
                 if y >= years_steps_list[i] and y < years_steps_list[i+1]:
-                    ys_tuples_list[y-1] = (y, steps[i])       
+                    ys_tuples_list[y-1] = (y, steps[i])
                 elif y >= years_steps_list[-1]:
-                    ys_tuples_list[y-1] = (y, len(steps)) 
+                    ys_tuples_list[y-1] = (y, len(steps))
+
+    def _fuel_cell_yearly_fuel_cost():
+        """Per-year, per-scenario SOFC fuel cost (+ start-up cost when unit commitment is on), undiscounted [kUSD]."""
+        out = pd.DataFrame()
+        for fc in range(1, Fuel_Cell_Types+1):
+            for s in range(1, S+1):
+                rows = pd.DataFrame()
+                for (y, st) in ys_tuples_list:
+                    price = Fuel_Cell_price0_yc[fc] * (1 + Fuel_Cell_rate_yc[fc])**(y-1)   # biogas price per m3, as in Total_Fuel_Cell_Fuel_Cost_Act
+                    val = sum(Fuel_Cell_Energy_Prod_yc[(s, y, fc, t)] for t in range(1, P+1)) \
+                          * price / (Fuel_Cell_LHV_yc[fc] * Fuel_Cell_Eff_yc[fc]) / 1e3
+                    if fc_uc_yc:
+                        gas = (instance.Fuel_Cell_Startup_Fuel[fc] * Fuel_Cell_Nominal_Capacity_milp[fc]
+                               * price / (Fuel_Cell_LHV_yc[fc] * Fuel_Cell_Eff_yc[fc]))
+                        deg = instance.Fuel_Cell_Start_Cost[fc]
+                        val += sum(Fuel_Cell_Startup_yc[(s, y, fc, t)] for t in range(1, P+1)) * (gas + deg) / 1e3
+                    r = pd.DataFrame(['Year '+str(y), val]).T.set_index([0])
+                    r.columns = pd.MultiIndex.from_arrays([['Fuel cost'], [Fuel_Cell_Fuel_Names_yc[fc]], [s], ['kUSD']],
+                                                          names=['', 'Component', 'Scenario', 'Unit'])
+                    rows = pd.concat([rows, r], axis=0)
+                out = pd.concat([out, rows], axis=1)
+        return out
 
     #%% Fixed costs
     
@@ -1065,6 +1430,7 @@ def YearlyCosts(instance):
      RES_Inv_Specific_Cost = instance.RES_Specific_Investment_Cost.extract_values()
      RES_OM_Specific_Cost = instance.RES_Specific_OM_Cost.extract_values()
      RES_Yearly_Cost = pd.DataFrame()
+     Fuel_Cell_Yearly_Cost = pd.DataFrame()
      for r in range(1,RES_Sources+1):
         res_yc_source =  pd.DataFrame()
         for (y,st) in ys_tuples_list:
@@ -1100,6 +1466,16 @@ def YearlyCosts(instance):
                 gen_yc.columns = pd.MultiIndex.from_arrays([['Fixed costs'],[Generator_Names[g]],['-'],['kUSD']], names=['','Component','Scenario','Unit'])
                 gen_yc_types = pd.concat([gen_yc_types,gen_yc], axis=0)
             Generator_Yearly_Cost = pd.concat([Generator_Yearly_Cost,gen_yc_types], axis=1)
+     Fuel_Cell_Yearly_Cost = pd.DataFrame()
+     if Fuel_Cell_Types > 0:
+        for fc in range(1,Fuel_Cell_Types+1):
+            fc_yc_types = pd.DataFrame()
+            for (y,st) in ys_tuples_list:
+                fc_yc = pd.DataFrame(['Year '+str(y), Fuel_Cell_Units[st,fc]*Fuel_Cell_Nominal_Capacity_milp[fc]*Fuel_Cell_Specific_Investment_Cost[fc]*Fuel_Cell_Specific_OM_Cost[fc]/1e3]).T.set_index([0])
+                fc_yc.columns = pd.MultiIndex.from_arrays([['Fixed costs'],[Fuel_Cell_Names[fc]],['-'],['kUSD']], names=['','Component','Scenario','Unit'])
+                fc_yc_types = pd.concat([fc_yc_types,fc_yc], axis=0)
+            Fuel_Cell_Yearly_Cost = pd.concat([Fuel_Cell_Yearly_Cost,fc_yc_types], axis=1)
+        Fuel_Cell_Yearly_Cost = pd.concat([Fuel_Cell_Yearly_Cost, _fuel_cell_yearly_fuel_cost()], axis=1)
     else:  
      "Renewable Sources"
      RES_Units = instance.RES_Units.get_values()
@@ -1141,6 +1517,16 @@ def YearlyCosts(instance):
                 gen_yc.columns = pd.MultiIndex.from_arrays([['Fixed costs'],[Generator_Names[g]],['-'],['kUSD']], names=['','Component','Scenario','Unit'])
                 gen_yc_types = pd.concat([gen_yc_types,gen_yc], axis=0)
             Generator_Yearly_Cost = pd.concat([Generator_Yearly_Cost,gen_yc_types], axis=1)
+     Fuel_Cell_Yearly_Cost = pd.DataFrame()
+     if Fuel_Cell_Types > 0:
+        for fc in range(1,Fuel_Cell_Types+1):
+            fc_yc_types = pd.DataFrame()
+            for (y,st) in ys_tuples_list:
+                fc_yc = pd.DataFrame(['Year '+str(y), Fuel_Cell_Nominal_Capacity[st,fc]*Fuel_Cell_Specific_Investment_Cost[fc]*Fuel_Cell_Specific_OM_Cost[fc]/1e3]).T.set_index([0])
+                fc_yc.columns = pd.MultiIndex.from_arrays([['Fixed costs'],[Fuel_Cell_Names[fc]],['-'],['kUSD']], names=['','Component','Scenario','Unit'])
+                fc_yc_types = pd.concat([fc_yc_types,fc_yc], axis=0)
+            Fuel_Cell_Yearly_Cost = pd.concat([Fuel_Cell_Yearly_Cost,fc_yc_types], axis=1)
+        Fuel_Cell_Yearly_Cost = pd.concat([Fuel_Cell_Yearly_Cost, _fuel_cell_yearly_fuel_cost()], axis=1)
 
     "National Grid"     
     if instance.Grid_Connection.value == 1:
@@ -1269,11 +1655,27 @@ def YearlyCosts(instance):
 
 
     #%% Concatenating
+    fuel_cell_yearly_section = [round(Fuel_Cell_Yearly_Cost.astype(float),2)] if Fuel_Cell_Types > 0 else []
+    if Fuel_Cell_Types > 0:
+        Fuel_Cell_Stack_Lifetime = instance.Fuel_Cell_Stack_Lifetime.extract_values()
+        Fuel_Cell_Stack_Replacement_Fraction = instance.Fuel_Cell_Stack_Replacement_Fraction.extract_values()
+        FC_Replacement_Yearly_Cost = [0 for y in range(1,Y+1)]
+        for fc in range(1,Fuel_Cell_Types+1):
+            for (y,st) in ys_tuples_list:
+                if y % Fuel_Cell_Stack_Lifetime[fc] == 0 and y < Y:
+                    if instance.MILP_Formulation.value:
+                        FC_Replacement_Yearly_Cost[y-1] += Fuel_Cell_Units[st,fc]*Fuel_Cell_Nominal_Capacity_milp[fc]*Fuel_Cell_Specific_Investment_Cost[fc]*Fuel_Cell_Stack_Replacement_Fraction[fc]/1e3
+                    else:
+                        FC_Replacement_Yearly_Cost[y-1] += Fuel_Cell_Nominal_Capacity[st,fc]*Fuel_Cell_Specific_Investment_Cost[fc]*Fuel_Cell_Stack_Replacement_Fraction[fc]/1e3
+        FC_Replacement_Yearly_Cost = pd.DataFrame(FC_Replacement_Yearly_Cost)
+        FC_Replacement_Yearly_Cost.index = Lost_Load_Yearly_Cost.index
+        FC_Replacement_Yearly_Cost.columns = pd.MultiIndex.from_arrays([['Replacement cost'],['SOFC stack'],['-'],['kUSD']], names=['','Component','Scenario','Unit'])
+        fuel_cell_yearly_section.append(round(FC_Replacement_Yearly_Cost.astype(float),2))
     if instance.Model_Components.value == 0:
         if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type == 0:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
                                     round(BESS_Yearly_Cost.astype(float),2),
-                                    round(Generator_Yearly_Cost.astype(float),2),
+                                    round(Generator_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Grid_Yearly_Fixed_Cost.astype(float),2), 
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(BESS_Replacement_Yearly_Cost.astype(float),2),
@@ -1283,7 +1685,7 @@ def YearlyCosts(instance):
         if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type == 1:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
                                     round(BESS_Yearly_Cost.astype(float),2),
-                                    round(Generator_Yearly_Cost.astype(float),2),
+                                    round(Generator_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Grid_Yearly_Fixed_Cost.astype(float),2), 
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(BESS_Replacement_Yearly_Cost.astype(float),2),
@@ -1292,7 +1694,7 @@ def YearlyCosts(instance):
         if instance.Grid_Connection.value == 0:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
                                     round(BESS_Yearly_Cost.astype(float),2),
-                                    round(Generator_Yearly_Cost.astype(float),2),
+                                    round(Generator_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(BESS_Replacement_Yearly_Cost.astype(float),2),
                                     round(Fuel_Cost_Yearly_Cost.astype(float),2)], axis=1) 
@@ -1300,7 +1702,7 @@ def YearlyCosts(instance):
     if instance.Model_Components.value == 1:
         if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type == 0:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
-                                    round(BESS_Yearly_Cost.astype(float),2),
+                                    round(BESS_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Grid_Yearly_Fixed_Cost.astype(float),2), 
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(BESS_Replacement_Yearly_Cost.astype(float),2),
@@ -1308,22 +1710,21 @@ def YearlyCosts(instance):
                                     round(Grid_Yearly_Rev.astype(float),2)], axis=1) 
         if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type == 1:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
-                                    round(BESS_Yearly_Cost.astype(float),2),
-                                    round(Grid_Yearly_Fixed_Cost.astype(float),2), 
+                                    round(BESS_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
+                                    round(Grid_Yearly_Fixed_Cost.astype(float),2),
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(BESS_Replacement_Yearly_Cost.astype(float),2),
-                                    round(Fuel_Cost_Yearly_Cost.astype(float),2),
                                     round(Grid_Yearly_Cost.astype(float),2)], axis=1)
         if instance.Grid_Connection.value == 0:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
-                                    round(BESS_Yearly_Cost.astype(float),2),
+                                    round(BESS_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(BESS_Replacement_Yearly_Cost.astype(float),2)], axis=1)
             
     if instance.Model_Components.value == 2:
         if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type == 0:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
-                                    round(Generator_Yearly_Cost.astype(float),2),
+                                    round(Generator_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Grid_Yearly_Fixed_Cost.astype(float),2), 
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(Fuel_Cost_Yearly_Cost.astype(float),2),
@@ -1331,14 +1732,14 @@ def YearlyCosts(instance):
                                     round(Grid_Yearly_Rev.astype(float),2)], axis=1) 
         if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type == 1:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
-                                    round(Generator_Yearly_Cost.astype(float),2),
+                                    round(Generator_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Grid_Yearly_Fixed_Cost.astype(float),2), 
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(Fuel_Cost_Yearly_Cost.astype(float),2),
                                     round(Grid_Yearly_Cost.astype(float),2)], axis=1)
         if instance.Grid_Connection.value == 0:
             YearlyCost = pd.concat([round(RES_Yearly_Cost.astype(float),2),
-                                    round(Generator_Yearly_Cost.astype(float),2),
+                                    round(Generator_Yearly_Cost.astype(float),2)] + fuel_cell_yearly_section + [
                                     round(Lost_Load_Yearly_Cost.astype(float),2),
                                     round(Fuel_Cost_Yearly_Cost.astype(float),2)], axis=1)  
 
@@ -1794,7 +2195,7 @@ def EnergySystemLandUse(instance):
         wacc_value = float(instance.Discount_Rate.extract_values()[None])
         print(f'\n\nWACC = {wacc_value:.4f} [-]')
 
-    if instance.Optimization_Goal.value == 0:
+    if instance.Optimization_Goal.value == 1:
         npc = float(Results['Costs'].iloc[0, 0])
         print(f'\nNPC = {round(npc, 2)} kUSD')
 
@@ -1804,7 +2205,7 @@ def EnergySystemLandUse(instance):
         operation_cost = float(Results['Costs'].iloc[3, 0]) + float(Results['Costs'].iloc[4, 0])
         print(f'Total actualized Operation Cost = {round(operation_cost, 2)} kUSD')
 
-        if instance.Grid_Connection.value == 1:
+        if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type.value == 0:
             electricity_revenues = float(Results['Costs'].iloc[20, 0])
             print(f'Total actualized Electricity Selling Revenues = {round(electricity_revenues, 2)} kUSD')
 
@@ -1903,7 +2304,7 @@ def PrintResults(instance, Results, callback=None):
         except (TypeError, ValueError):
             return None
 
-    if instance.Optimization_Goal.value == 0:
+    if instance.Optimization_Goal.value == 1:
         npc = get_total('Weighted Net present cost')
         if npc is not None:
             print(f'\nNPC = {round(npc, 2)} kUSD')
@@ -1918,7 +2319,7 @@ def PrintResults(instance, Results, callback=None):
             operation_cost = fixed_om + variable_om
             print(f'Total actualized Operation Cost = {round(operation_cost, 2)} kUSD')
 
-        if instance.Grid_Connection.value == 1:
+        if instance.Grid_Connection.value == 1 and instance.Grid_Connection_Type.value == 0:
             electricity_revenues = get_total('Grid electricity revenue')
             if electricity_revenues is not None:
                 print(f'Total actualized Electricity Selling Revenues = {round(electricity_revenues, 2)} kUSD')

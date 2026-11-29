@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import font as tkFont
+from tkinter import messagebox
 #import ttkbootstrap as ttkk
 #from ttkbootstrap import Style
 from tkinter import ttk
@@ -184,7 +185,12 @@ class AdvancedPage(tk.Frame):
         else:
             self.Renewable_Area_label.config(state='disabled')
             self.Renewable_Area_entry.config(state='disabled')
-        
+
+    def toggle_islanding_backup(self, *args):
+        state = 'normal' if self.Islanding_Backup_Constraint_var.get() == 1 else 'disabled'
+        self.Islanding_Backup_Share_label.config(state=state)
+        self.Islanding_Backup_Share_entry.config(state=state)
+
     # Function to toggle the state of WACC parameters
     def toggle_wacc_parameters(self):
         state = 'normal' if self.WACC_Calculation_var.get() == 1 else 'disabled'
@@ -212,6 +218,8 @@ class AdvancedPage(tk.Frame):
             res_page = self.controller.frames.get("TechnologiesPage")
             generator_page = self.controller.frames.get("GeneratorPage")
             battery_page = self.controller.frames.get("BatteryPage")
+            fuel_cell_page = self.controller.frames.get("FuelCellPage")
+            fuel_cell_page.configure_parameter_states(milp_formulation, brownfield, self.Multiobjective_Optimization_var.get())
             if milp_formulation == 1 and partial_load == 1:
                 battery_page.toggle_milp_parameters()
                 generator_page.toggle_milp_partial_parameters()
@@ -436,7 +444,7 @@ class AdvancedPage(tk.Frame):
         self.description_label.grid(row=6, column=0, columnspan=2, sticky='w')
         
         # MILP Formulation
-        self.MILP_Formulation_var = tk.IntVar(value=0)
+        self.MILP_Formulation_var = tk.IntVar(value=1)
         ttk.Label(self.inner_frame, text="Model Formulation:", anchor='w').grid(row=7, column=0, sticky='w')
         self.MILP_Formulation_radio0 = ttk.Radiobutton(self.inner_frame, text="LP", variable=self.MILP_Formulation_var, value=0)
         self.MILP_Formulation_radio0.grid(row=7, column=1, sticky='w')
@@ -474,7 +482,7 @@ class AdvancedPage(tk.Frame):
         self.description_label.grid(row=11, column=0, columnspan=2, sticky='w')
 
         # Grid Connection Radiobuttons
-        self.Grid_Connection_var = tk.IntVar(value=0)
+        self.Grid_Connection_var = tk.IntVar(value=1)
         self.Grid_Connection_var.trace('w', self.toggle_grid_options)
         ttk.Label(self.inner_frame, text="Grid Connection:", anchor='w').grid(row=12, column=0, sticky='w')
         self.Grid_Connection_radio = ttk.Radiobutton(self.inner_frame, text="On-grid", variable=self.Grid_Connection_var, value=1)
@@ -493,7 +501,7 @@ class AdvancedPage(tk.Frame):
         self.Grid_Availability_Simulation_checkbutton.config(state='disabled')
 
         # Grid Connection Type Radiobuttons
-        self.Grid_Connection_Type_var = tk.IntVar(value=0)
+        self.Grid_Connection_Type_var = tk.IntVar(value=1)
         self.Grid_Connection_Type_label = ttk.Label(self.inner_frame, text="Grid Connection Type:", anchor='w', state='disabled')
         self.Grid_Connection_Type_label.grid(row=14, column=0, sticky='w')
         self.Grid_Connection_Type_radio1 = ttk.Radiobutton(self.inner_frame, text="Purchase Only", variable=self.Grid_Connection_Type_var, value=1, state='disabled')
@@ -501,37 +509,32 @@ class AdvancedPage(tk.Frame):
         self.Grid_Connection_Type_radio2 = ttk.Radiobutton(self.inner_frame, text="Purchase/Sell", variable=self.Grid_Connection_Type_var, value=0, state='disabled')
         self.Grid_Connection_Type_radio2.grid(row=14, column=2, sticky='w')
         self.toggle_grid_options()
-        
-        # Descriptive Text Below the Images
-        descriptive_text = ("")
-        self.description_label = ttk.Label(self.inner_frame, text=descriptive_text, wraplength=850, justify="left")
-        self.description_label.grid(row=15, column=0, columnspan=2, sticky='w')
-        
+
         # Generator Partial Load
         self.Fuel_Specific_Cost_Calculation_var = tk.IntVar(value=0)
-        self.Fuel_Specific_Cost_Calculation_label = ttk.Label(self.inner_frame, text="Fuel Specific Cost Calculation:", anchor='w')
-        self.Fuel_Specific_Cost_Calculation_label.grid(row=16, column=0, sticky='w')
+        self.Fuel_Specific_Cost_Calculation_label = ttk.Label(self.inner_frame, text="Generator Fuel Specific Cost Calculation:", anchor='w')
+        self.Fuel_Specific_Cost_Calculation_label.grid(row=18, column=0, sticky='w')
         self.Fuel_Specific_Cost_Calculation_checkbutton = ttk.Checkbutton(self.inner_frame, text="Activate", variable=self.Fuel_Specific_Cost_Calculation_var, onvalue=1, offvalue=0)
-        self.Fuel_Specific_Cost_Calculation_checkbutton.grid(row=16, column=1, sticky='w')
-        create_tooltip(self.Fuel_Specific_Cost_Calculation_checkbutton, "Allow for variable fuel costs across the years")
+        self.Fuel_Specific_Cost_Calculation_checkbutton.grid(row=18, column=1, sticky='w')
+        create_tooltip(self.Fuel_Specific_Cost_Calculation_checkbutton, "Allow for variable generator fuel costs across the years")
 
         # Land Use
-        self.Land_Use_var = tk.IntVar(value=0)
+        self.Land_Use_var = tk.IntVar(value=1)
         self.Land_Use_label = ttk.Label(self.inner_frame, text="Land Use (Renewables):", anchor='w')
-        self.Land_Use_label.grid(row=17, column=0, sticky='w')
+        self.Land_Use_label.grid(row=19, column=0, sticky='w')
         self.Land_Use_checkbutton = ttk.Checkbutton(self.inner_frame, text="Activate", variable=self.Land_Use_var, onvalue=1, offvalue=0)
-        self.Land_Use_checkbutton.grid(row=17, column=1, sticky='w')
+        self.Land_Use_checkbutton.grid(row=19, column=1, sticky='w')
         self.Land_Use_var.trace('w', self.toggle_Land_Use)
         create_tooltip(self.Land_Use_checkbutton, "Allow available area constraints for renewable energy sources")
 
         # Total Available Area
-        self.Renewable_Area_label = ttk.Label(self.inner_frame, text="Total Available Area [m2]", anchor='w', state='disabled')
-        self.Renewable_Area_label.grid(row=18, column=0, sticky='w')
-        self.Renewable_Area_var = tk.DoubleVar(value=0.0)
+        self.Renewable_Area_label = ttk.Label(self.inner_frame, text="Total Available Area [m2]", anchor='w')
+        self.Renewable_Area_label.grid(row=20, column=0, sticky='w')
+        self.Renewable_Area_var = tk.DoubleVar(value=1896.0)
         vcmd = (self.register(self.validate_float), '%P')
-        self.Renewable_Area_entry = ttk.Entry(self.inner_frame, textvariable=self.Renewable_Area_var,validate='key', validatecommand=vcmd, state='disabled')
-        self.Renewable_Area_entry.grid(row=18, column=1,sticky='w')
-        create_tooltip(self.Renewable_Area_entry, "Total available area (land use) associated to renewable energy sources")
+        self.Renewable_Area_entry = ttk.Entry(self.inner_frame, textvariable=self.Renewable_Area_var,validate='key', validatecommand=vcmd)
+        self.Renewable_Area_entry.grid(row=20, column=1,sticky='w')
+        create_tooltip(self.Renewable_Area_entry, "Total available area (land use) associated to renewable energy sources. Hospital availability = 2370 m2, OTMC only = 1281 m2")
 
 
         # WACC Calculation Checkbutton
@@ -578,44 +581,44 @@ class AdvancedPage(tk.Frame):
             
         # Section title: Model Configuration
         self.title_label = ttk.Label(self.inner_frame, text="Advanced Optimization Configuration", font=self.subtitle_font,style='TLabel')
-        self.title_label.grid(row=19, column=0, columnspan=1, pady=10, sticky='w')
+        self.title_label.grid(row=21, column=0, columnspan=1, pady=10, sticky='w')
             
         # Multiobjective Optimization
         self.Multiobjective_Optimization_var = tk.IntVar(value=0)
-        ttk.Label(self.inner_frame, text="Multi-Objective Optimization:", anchor='w').grid(row=20, column=0, sticky='w')
+        ttk.Label(self.inner_frame, text="Multi-Objective Optimization:", anchor='w').grid(row=22, column=0, sticky='w')
         self.Multiobjective_Optimization_checkbutton = ttk.Checkbutton(self.inner_frame, text="Activate", variable=self.Multiobjective_Optimization_var, onvalue=1, offvalue=0)
-        self.Multiobjective_Optimization_checkbutton.grid(row=20, column=1, sticky='w')
+        self.Multiobjective_Optimization_checkbutton.grid(row=22, column=1, sticky='w')
         create_tooltip(self.Multiobjective_Optimization_checkbutton, "Optimization of NPC/operation cost and CO2 emissions")
         self.Multiobjective_Optimization_var.trace('w', self.toggle_MultiObjective)
 
         # Define the variable for Plot Max Cost options
         self.Plot_Max_Cost_var = tk.IntVar(value=0)
         self.Plot_Max_Cost_label = ttk.Label(self.inner_frame, text="Plot Max Cost:", anchor='w')
-        self.Plot_Max_Cost_label.grid(row=21, column=0, sticky='w')
+        self.Plot_Max_Cost_label.grid(row=23, column=0, sticky='w')
         self.Plot_Max_Cost_radio1 = ttk.Radiobutton(self.inner_frame, text="Yes", variable=self.Plot_Max_Cost_var, value=1, state='disabled')
-        self.Plot_Max_Cost_radio1.grid(row=21, column=1, sticky='w')
+        self.Plot_Max_Cost_radio1.grid(row=23, column=1, sticky='w')
         create_tooltip(self.Plot_Max_Cost_radio1, "Pareto curve has to include the point at maxNPC/maxOperationCost")
         self.Plot_Max_Cost_radio0 = ttk.Radiobutton(self.inner_frame, text="No", variable=self.Plot_Max_Cost_var, value=0, state='disabled')
-        self.Plot_Max_Cost_radio0.grid(row=21, column=1, sticky='e')
+        self.Plot_Max_Cost_radio0.grid(row=23, column=1, sticky='e')
         self.Plot_Max_Cost_label.config(state='disabled')
         
         # Number of Pareto points
         self.pareto_points_label = ttk.Label(self.inner_frame, text="Pareto points:", anchor='w', state='disabled')
-        self.pareto_points_label.grid(row=22, column=0, sticky='w')
+        self.pareto_points_label.grid(row=24, column=0, sticky='w')
         self.pareto_points_var = tk.IntVar(value=2)
         vcmd = (self.register(self.validate_integer), '%P')
         self.pareto_points_entry = ttk.Entry(self.inner_frame, textvariable=self.pareto_points_var, state='disabled',validate='key', validatecommand=vcmd)
-        self.pareto_points_entry.grid(row=22, column=1, sticky='w')
+        self.pareto_points_entry.grid(row=24, column=1, sticky='w')
         create_tooltip(self.pareto_points_entry, "Pareto curve points to be analysed during optimization (1 = minimum emissions)")
         
         self.pareto_points_var.trace('w', self.update_pareto_solution_options)
 
         # Pareto solution
         self.pareto_solution_label = ttk.Label(self.inner_frame, text="Pareto solution:", anchor='w', state='disabled')
-        self.pareto_solution_label.grid(row=23, column=0, sticky='w')
+        self.pareto_solution_label.grid(row=25, column=0, sticky='w')
         self.pareto_solution_var = tk.IntVar(value=1)
         self.pareto_solution_combobox = ttk.Combobox(self.inner_frame, textvariable=self.pareto_solution_var, state='disabled')
-        self.pareto_solution_combobox.grid(row=23, column=1, sticky='w')
+        self.pareto_solution_combobox.grid(row=25, column=1, sticky='w')
         create_tooltip(self.pareto_solution_combobox, "Multi-Objective optimization solution to be displayed")
         
         self.toggle_MultiObjective()
@@ -648,7 +651,40 @@ class AdvancedPage(tk.Frame):
         self.scenario_weights_entries = []
         self.scenario_weights_vars = []
         self.scenario_weights_labels = []
-        
+
+        # Section title: operational detail
+        ttk.Label(self.inner_frame, text="Operational Detail", font=self.subtitle_font, style='TLabel').grid(
+            row=30, column=0, columnspan=2, pady=10, sticky='w')
+
+        # Grid-forming back-up in islanding mode (grid outage)
+        self.Islanding_Backup_Constraint_var = tk.IntVar(value=1)
+        ttk.Label(self.inner_frame, text="Grid-Forming in Islanding Mode (Outage):", anchor='w').grid(row=31, column=0, sticky='w')
+        self.Islanding_Backup_Constraint_checkbutton = ttk.Checkbutton(
+            self.inner_frame, text="Activate", variable=self.Islanding_Backup_Constraint_var,
+            onvalue=1, offvalue=0, command=self.toggle_islanding_backup)
+        self.Islanding_Backup_Constraint_checkbutton.grid(row=31, column=1, sticky='w')
+        create_tooltip(
+            self.Islanding_Backup_Constraint_checkbutton,
+            "When the grid fails, the microgrid runs in islanding mode and needs a grid-forming source to set "
+            "voltage and frequency. When activated, the grid-forming components (generator and/or battery) must "
+            "supply at least the minimum share of the demand in every outage hour; PV and the fuel cell follow "
+            "them and supply the rest. Off-grid, the system is in islanding mode in every hour, and the fuel cell "
+            "is assumed to have a grid-forming inverter, so it counts as grid-forming too.")
+
+        self.Islanding_Backup_Share_label = ttk.Label(
+            self.inner_frame, text="Minimum Grid-Forming Share [-]:", anchor='w', state='disabled')
+        self.Islanding_Backup_Share_label.grid(row=31, column=2, sticky='w', padx=(20, 0))
+        self.Islanding_Backup_Share_var = tk.DoubleVar(value=0.2)
+        self.Islanding_Backup_Share_entry = ttk.Entry(
+            self.inner_frame, textvariable=self.Islanding_Backup_Share_var, validate='key',
+            validatecommand=(self.register(self.validate_fraction), '%P'), state='disabled')
+        self.Islanding_Backup_Share_entry.grid(row=31, column=3, sticky='w')
+        create_tooltip(
+            self.Islanding_Backup_Share_entry,
+            "Minimum fraction of the hourly demand supplied by grid-forming components during an outage "
+            "(off-grid: in every hour).")
+        self.toggle_islanding_backup()
+
         # Navigation Frame at the bottom
         self.nav_frame = NavigationFrame(self, back_command=lambda: controller.show_frame("StartPage"), next_command=self.on_next_button)
         self.nav_frame.grid(row=1000, column=0, columnspan=4, sticky='ew')
@@ -667,6 +703,8 @@ class AdvancedPage(tk.Frame):
         'Pareto_solution': self.pareto_solution_var.get(),
         'Greenfield_Investment': self.Greenfield_Investment_var.get(),
         'Grid_Connection': self.Grid_Connection_var.get(),
+        'Islanding_Backup_Constraint': self.Islanding_Backup_Constraint_var.get(),
+        'Islanding_Backup_Share': float(self.Islanding_Backup_Share_var.get()),
         'Fuel_Specific_Cost_Calculation': self.Fuel_Specific_Cost_Calculation_var.get(),
         'Land_Use': self.Land_Use_var.get(),
         'Renewables_Total_Area': self.Renewable_Area_var.get(),
@@ -688,6 +726,9 @@ class AdvancedPage(tk.Frame):
         input_data['Scenario_Weight'] = scenario_weights
 
      return input_data
+
+    def get_validated_input_data(self):
+     return self.get_input_data()
 
 
         

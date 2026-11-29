@@ -157,10 +157,11 @@ class GeneratorPage(tk.Frame):
             return (self.register(self.validate_float), '%P')
         return None
 
-    def get_param_default_for_generator(self, param, index, defaults, defaults_second):
-        if index == 0:
-            return defaults.get(param)
-        return defaults_second.get(param, defaults.get(param))
+    def get_param_default_for_generator(self, param, index, defaults):
+        # Every generator column starts from the same defaults; only the name gets its own number (Diesel Genset 1, 2, ...)
+        if param == "Generator_Names":
+            return f"Diesel Genset {index + 1}"
+        return defaults.get(param)
 
     def update_gen_configuration(self):
         # Step 1: Capture current states of all labels and entries
@@ -193,7 +194,7 @@ class GeneratorPage(tk.Frame):
             for i in range(gen_sources):
                 # Calculate the row for the current parameter
                 row = row_start_gen + list(self.gen_params_defaults.keys()).index(param)
-                column_default = self.get_param_default_for_generator(param, i, self.gen_params_defaults, self.gen_params_defaults_second)
+                column_default = self.get_param_default_for_generator(param, i, self.gen_params_defaults)
                 vcmd = self.get_validation_command(param, column_default)
 
                 # Retrieve the previous state if available, otherwise use initial_states
@@ -228,7 +229,7 @@ class GeneratorPage(tk.Frame):
             for i in range(gen_sources):
                 # Calculate the row for the current parameter
                 row = row_start_fuel + list(self.fuel_params_defaults.keys()).index(param)
-                column_default = self.get_param_default_for_generator(param, i, self.fuel_params_defaults, self.fuel_params_defaults_second)
+                column_default = self.get_param_default_for_generator(param, i, self.fuel_params_defaults)
                 vcmd = self.get_validation_command(param, column_default)
 
                 # Retrieve the previous state if available, otherwise use initial_states
@@ -355,7 +356,7 @@ class GeneratorPage(tk.Frame):
      # If all fields are filled, proceed to gather the input data and go to the next page
      self.get_input_data()
      self.on_confirm_gen()
-     self.controller.show_GridPage()
+     self.controller.show_FuelCellPage()
      
     def toggle_fuel_specific_cost(self):
         # Check if the checkbutton is checked or not
@@ -481,46 +482,26 @@ class GeneratorPage(tk.Frame):
         
         self.gen_params_defaults = {
             "Generator_Names": "Diesel Genset 1", 
-            "Generator_Efficiency": 0.3,
-            "Generator_Specific_Investment_Cost": 0.4,
-            "Generator_Specific_OM_Cost": 0.08,
+            "Generator_Efficiency": 0.37,
+            "Generator_Specific_Investment_Cost": 0.159,
+            "Generator_Specific_OM_Cost": 0.088,
             "Generator_Lifetime": 20,
             "GEN_unit_CO2_emission": 0.0,
             "Generator_capacity": 0.0,
             "GEN_years": 0,
-            "Generator_Nominal_Capacity_milp": 5000,
+            "Generator_Nominal_Capacity_milp": 400000,
             "Generator_Min_output": 0.3,
             "Generator_pgen": 0.01
             }
-        self.gen_params_defaults_second = {
-            "Generator_Names": "Gas Engine",
-            "Generator_Efficiency": 0.38,
-            "Generator_Specific_Investment_Cost": 0.35,
-            "Generator_Specific_OM_Cost": 0.06,
-            "Generator_Lifetime": 25,
-            "GEN_unit_CO2_emission": 0.0,
-            "Generator_capacity": 0.0,
-            "GEN_years": 0,
-            "Generator_Nominal_Capacity_milp": 5000,
-            "Generator_Min_output": 0.3,
-            "Generator_pgen": 0.01
-            }
-        
+
         self.fuel_params_defaults = {
             "Fuel_Names": "Diesel",
             "Fuel_LHV": 10140.0,
             "FUEL_unit_CO2_emission": 2.68,
-            "Fuel_Specific_Start_Cost": 1.17,
+            "Fuel_Specific_Start_Cost": 1.50,
             "Fuel_Specific_Cost_Rate": 0.0
             }
-        self.fuel_params_defaults_second = {
-            "Fuel_Names": "Gas",
-            "Fuel_LHV": 9000.0,
-            "FUEL_unit_CO2_emission": 2.31,
-            "Fuel_Specific_Start_Cost": 0.90,
-            "Fuel_Specific_Cost_Rate": 0.0
-            }
-        
+
         self.gen_params_tooltips = {
             "Generator_Efficiency": "Average generator efficiency of each generator type [-]",
             "Generator_Specific_Investment_Cost": "Specific investment cost for each generator type [USD/W]",
@@ -561,7 +542,7 @@ class GeneratorPage(tk.Frame):
 
         # RES types entry
         ttk.Label(self.inner_frame, text="Generator Types:").grid(row=3, column=0, pady=(0,15), sticky='w')
-        self.Generator_Types_var = tk.IntVar(value=2)  # Default value set to 2
+        self.Generator_Types_var = tk.IntVar(value=1)  # Default value set to 1
         vcmd = (self.register(self.validate_integer), '%P')  # Validation command
         self.Generator_Types_entry = ttk.Entry(self.inner_frame, textvariable=self.Generator_Types_var, validate='key', validatecommand=vcmd)
         self.Generator_Types_entry.grid(row=3, column=1, pady=(0,15), sticky='w')
@@ -599,7 +580,7 @@ class GeneratorPage(tk.Frame):
             # Add tooltip
             tooltip_text = self.gen_params_tooltips.get(param)
             create_tooltip(entry, tooltip_text)
-            
+
             self.initial_states[param] = {'label': label_state, 'entry': entry_state}
 
             # Append to gen_entries
@@ -609,7 +590,7 @@ class GeneratorPage(tk.Frame):
         self.fuel_intro_label = ttk.Label(self.inner_frame, text="Fuel parameters:", font=self.italic_font, wraplength=850, justify="left")
         self.fuel_intro_label.grid(row=22, column=0, columnspan=3, pady=10, sticky='w')
 
-            
+
         self.Fuel_Specific_Cost_Import_var = tk.IntVar(value=0)
         self.Fuel_Specific_Cost_Import_label = ttk.Label(self.inner_frame, text='Fuel_Specific_Cost_Import', state='disabled')
         self.Fuel_Specific_Cost_Import_label.grid(row=29, column=0, sticky='w')
@@ -663,6 +644,6 @@ class GeneratorPage(tk.Frame):
         self.setup_warning()
         self.update_gen_configuration()
 
-        
-        
+
+
         

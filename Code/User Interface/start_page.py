@@ -265,7 +265,7 @@ class StartPage(tk.Frame):
 
         # Total Project Duration 
         ttk.Label(self.inner_frame, text="Total Project Duration [Years]:", anchor='w',style='TLabel').grid(row=4, column=0, sticky='w')
-        self.Years_var = tk.IntVar(value=10)
+        self.Years_var = tk.IntVar(value=20)
         vcmd = (self.register(self.validate_integer), '%P')
         self.Years_entry = ttk.Entry(self.inner_frame, textvariable=self.Years_var, validate='key', validatecommand=vcmd)
         self.Years_entry.grid(row=4, column=1, sticky='w')
@@ -273,7 +273,7 @@ class StartPage(tk.Frame):
 
         # Real_Discount_Rate
         ttk.Label(self.inner_frame, text="Discount Rate [-]:", anchor='w').grid(row=5, column=0, sticky='w')
-        self.Real_Discount_Rate_var = tk.DoubleVar(value=0.15)
+        self.Real_Discount_Rate_var = tk.DoubleVar(value=0.10)
         vcmd = (self.register(self.validate_float), '%P')
         self.Real_Discount_Rate_entry = ttk.Entry(self.inner_frame, textvariable=self.Real_Discount_Rate_var,validate='key', validatecommand=vcmd)
         self.Real_Discount_Rate_entry.grid(row=5, column=1,sticky='w')
@@ -335,11 +335,11 @@ class StartPage(tk.Frame):
 
 
         # Optimization Goal
-        self.Optimization_Goal_var = tk.IntVar(value=0)
+        self.Optimization_Goal_var = tk.IntVar(value=1)
         ttk.Label(self.inner_frame, text="Optimization Goal:",anchor='w').grid(row=11, column=0,sticky='w',ipady=10)
-        self.Optimization_Goal_radio1 = ttk.Radiobutton(self.inner_frame, text="NPC", variable=self.Optimization_Goal_var, value=0)
+        self.Optimization_Goal_radio1 = ttk.Radiobutton(self.inner_frame, text="NPC", variable=self.Optimization_Goal_var, value=1)
         self.Optimization_Goal_radio1.grid(row=11, column=1, sticky='w')
-        self.Optimization_Goal_radio2 = ttk.Radiobutton(self.inner_frame, text="Operation cost", variable=self.Optimization_Goal_var, value=1)
+        self.Optimization_Goal_radio2 = ttk.Radiobutton(self.inner_frame, text="Operation cost", variable=self.Optimization_Goal_var, value=0)
         self.Optimization_Goal_radio2.grid(row=11, column=1, sticky='e')
         create_tooltip(self.Optimization_Goal_radio1, "Net Present Cost oriented optimization")
         create_tooltip(self.Optimization_Goal_radio2, "Non-Actualized Operation Cost-oriented optimization")
@@ -356,7 +356,7 @@ class StartPage(tk.Frame):
         self.toggle_investment_limit()
 
         # Model Components
-        self.Model_Components_var = tk.IntVar(value=0)
+        self.Model_Components_var = tk.IntVar(value=2)
         ttk.Label(self.inner_frame, text="Backup Systems:", anchor='w').grid(row=13, column=0, sticky='w')
         self.Model_Components_radio0 = ttk.Radiobutton(self.inner_frame, text="Batteries and Generators", variable=self.Model_Components_var, value=0)
         self.Model_Components_radio0.grid(row=12, column=1, sticky='w')
@@ -364,12 +364,20 @@ class StartPage(tk.Frame):
         self.Model_Components_radio1.grid(row=13, column=1, sticky='w')
         self.Model_Components_radio2 = ttk.Radiobutton(self.inner_frame, text="Generators Only", variable=self.Model_Components_var, value=2)
         self.Model_Components_radio2.grid(row=14, column=1, sticky='w')
-    
-        
+
+        # Fuel Cell
+        self.Fuel_Cell_Connection_var = tk.IntVar(value=1)
+        ttk.Label(self.inner_frame, text="Fuel Cell:", anchor='w').grid(row=15, column=0, sticky='w', ipady=10)
+        self.Fuel_Cell_Connection_radio1 = ttk.Radiobutton(self.inner_frame, text="Enabled", variable=self.Fuel_Cell_Connection_var, value=1)
+        self.Fuel_Cell_Connection_radio1.grid(row=15, column=1, sticky='w')
+        self.Fuel_Cell_Connection_radio0 = ttk.Radiobutton(self.inner_frame, text="Disabled", variable=self.Fuel_Cell_Connection_var, value=0)
+        self.Fuel_Cell_Connection_radio0.grid(row=15, column=1, sticky='e')
+        create_tooltip(self.Fuel_Cell_Connection_radio1, "Include a fuel cell as a system component (parameters on the Fuel Cell page)")
+
         # Descriptive Text Below the Images
         descriptive_text = ("")
         self.description_label = ttk.Label(self.inner_frame, text=descriptive_text, font=self.italic_font, wraplength=850, justify="left")
-        self.description_label.grid(row=15, column=0, columnspan=2, sticky='w')
+        self.description_label.grid(row=29, column=0, columnspan=2, sticky='w')
         
         # Renewable Penetration
         ttk.Label(self.inner_frame, text="Renewable Penetration [-]", anchor='w').grid(row=16, column=0, sticky='w')
@@ -436,7 +444,7 @@ class StartPage(tk.Frame):
      # Start with the predefined variables.
      input_data = {
         'Years': self.Years_var.get(),
-        'Discount_Rate': self.Real_Discount_Rate_var.get(),
+        'Real_Discount_Rate': self.Real_Discount_Rate_var.get(),
         'Start_Date': self.StartDate_var.get(),
         'Periods': self.Periods_var.get(),
         'Renewable_Penetration': self.Renewable_Penetration_var.get(),
@@ -446,6 +454,7 @@ class StartPage(tk.Frame):
         'Investment_Cost_Limit': self.Investment_Cost_Limit_var.get(),
         'Optimization_Goal': self.Optimization_Goal_var.get(),
         'Model_Components': self.Model_Components_var.get(),
+        'Fuel_Cell_Connection': self.Fuel_Cell_Connection_var.get(),
         'Solver': self.Solver_numeric_var.get()
      }
 

@@ -258,11 +258,11 @@ class RECalculationPage(tk.Frame):
         self.title_label = ttk.Label(self.inner_frame, text="RES Time Series Calculation", font=self.title_font)
         self.title_label.grid(row=2, column=0, columnspan=1, pady=10, sticky='w')
         
-        self.intro_label = ttk.Label(self.inner_frame, text="Estimate electricity output of renewable generation units (solar PV and Wind) using NASA POWER data (it requires internet connection). Additional RES technologies (for example Solar Boiler) should use exogenous CSV profiles:", font=self.italic_font, wraplength=850, justify="left")
+        self.intro_label = ttk.Label(self.inner_frame, text="Estimate electricity output of renewable generation units (solar PV and Wind) using NASA POWER data (it requires internet connection). Additional RES technologies should use exogenous CSV profiles:", font=self.italic_font, wraplength=850, justify="left")
         self.intro_label.grid(row=3, column=0, columnspan=3, pady=10, sticky='w')
         
-        # Radio button options for RES supply calculation, with Exogenous RES Import preactivated
-        self.RE_Supply_Calculation_var = tk.IntVar(value=0)
+        # Radio button options for RES supply calculation, with NASA POWER preactivated
+        self.RE_Supply_Calculation_var = tk.IntVar(value=1)
         ttk.Label(self.inner_frame, text="RES Supply Options:", anchor='w').grid(row=5, column=0, sticky='w')
 
         self.res_calculation_radio = ttk.Radiobutton(self.inner_frame, text="Download from NASA POWER", variable=self.RE_Supply_Calculation_var, value=1, command=self.toggle_re_calc_parameters)
@@ -281,7 +281,7 @@ class RECalculationPage(tk.Frame):
             "tilt": 11,
             "azim": 180,
             "ro_ground": 0.2,
-            "k_T": -0.29,       # -0.37%/°C old value
+            "k_T": -0.29,       
             "NMOT": 45,
             "T_NMOT": 20,
             "G_NMOT": 800,
@@ -309,7 +309,7 @@ class RECalculationPage(tk.Frame):
 
         # Define StringVar for latitude and longitude
         self.lat_var = tk.StringVar(value="6 41 10.869")
-        self.lon_var = tk.StringVar(value="1 34 26.048")
+        self.lon_var = tk.StringVar(value="-1 34 26.048")
         # Latitude and Longitude Entry Fields
         self.lat_label = ttk.Label(self.inner_frame, text="lat", state='disabled')
         self.lat_label.grid(row=9, column=0, sticky='w')
@@ -395,6 +395,7 @@ class RECalculationPage(tk.Frame):
         create_tooltip(self.drivetrain_efficiency_entry, "Enter the drivetrain efficiency")
         # Create the warning label and grid it
         self.setup_warning()
+        self.toggle_re_calc_parameters()
 
     def update_turbine_model_options(self, event=None):
         turbine_models = {

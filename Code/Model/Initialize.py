@@ -29,19 +29,17 @@ from Grid_Availability import grid_availability as grid_avail
 #%% This section extracts the values of Scenarios, Periods, Years from data.dat and creates ranges for them
 
 
-current_directory = os.path.dirname(os.path.abspath(__file__)) # directory of the current file
-inputs_directory = os.path.join(current_directory, '..', 'Inputs') #go one up and then into Inputs
-data_file_path = os.path.join(inputs_directory, 'Parameters.dat') #into Inputs, open Parameters.dat
-#demand_file_path = os.path.join(inputs_directory, 'Demand.csv')
-demand_file_path = os.path.join(inputs_directory, 'Measurements JIP transformed.csv')
+current_directory = os.path.dirname(os.path.abspath(__file__)) 
+inputs_directory = os.path.join(current_directory, '..', 'Inputs') 
+data_file_path = os.path.join(inputs_directory, 'Parameters.dat') 
+demand_file_path = os.path.join(inputs_directory, 'Demand_hospital_20y_growth2pct.csv') 
 res_file_path = os.path.join(inputs_directory, 'RES_Time_Series.csv')
 fuel_file_path = os.path.join(inputs_directory, 'Fuel Specific Cost.csv')
-grid_file_path = os.path.join(inputs_directory, 'Grid Availability.csv')
+grid_file_path = os.path.join(inputs_directory, 'grid_availability_measurement.csv')
 results_directory = os.path.join(current_directory, '..', 'Results')
 plot_path = os.path.join(results_directory, '..', 'Plots')
 
-Data_import = open(data_file_path).readlines() #read the Parameters.dat file and store it as a list of lines
-
+Data_import = open(data_file_path).readlines() 
 
 Fuel_Specific_Start_Cost = []
 Fuel_Specific_Cost_Rate = []
@@ -55,6 +53,10 @@ for i in range(len(Data_import)):
         n_periods = int((re.findall('\d+',Data_import[i])[0]))
     if "param: Generator_Types" in Data_import[i]:      
         n_generators = int((re.findall('\d+',Data_import[i])[0]))
+    if "param: Fuel_Cell_Types" in Data_import[i]:      
+        n_fuel_cells = int((re.findall('\d+',Data_import[i])[0]))
+    if "param: Fuel_Cell_Connection" in Data_import[i]:
+        Fuel_Cell_Connection = int((re.findall('\d+',Data_import[i])[0]))
     if "param: Step_Duration" in Data_import[i]:
         step_duration = int((re.findall('\d+',Data_import[i])[0]))
     if "param: Min_Last_Step_Duration" in Data_import[i]:
@@ -121,6 +123,7 @@ scenario = [i for i in range(1,n_scenarios+1)]
 year = [i for i in range(1,n_years+1)]
 period = [i for i in range(1,n_periods+1)]
 generator = [i for i in range(1,n_generators+1)]
+fuel_cell = [i for i in range(1,n_fuel_cells+1)]
 
 #%% This section imports, generates and plots the different types of demands
 
